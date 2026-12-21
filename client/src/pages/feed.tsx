@@ -99,6 +99,9 @@ export default function FeedPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (res.status === 401) {
+        throw new Error("Please sign in to share or save a whisper.");
+      }
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.message || data.error || "Failed to whisper");
@@ -155,7 +158,7 @@ export default function FeedPage() {
       <SEO
         title="Midnight Whispers & Public Feed | Nocturne"
         description="Explore anonymous public whispers from night wanderers worldwide. Candid, unfiltered, and deeply human thoughts shared under the moonlight."
-        path="/whispers"
+        path="/feed"
         keywords="whispers, anonymous whispers, night thoughts, nocturnal confessions, nocturne feed, anonymous social platform"
       />
 

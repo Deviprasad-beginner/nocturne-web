@@ -51,3 +51,19 @@ export const createContentLimiter = rateLimit({
         },
     },
 });
+
+/**
+ * Rate limiter for AI-assisted Book-to-Practice interpretation
+ * Production: 30 interpretations per 15 minutes per IP
+ * Development: 500 interpretations per 15 minutes per IP
+ */
+export const practiceInterpretLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: isDev ? 500 : 30,
+    message: {
+        success: false,
+        error: 'Too many practice interpretations right now. Please pause and try again shortly.',
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+});

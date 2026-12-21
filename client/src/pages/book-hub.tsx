@@ -2,9 +2,11 @@ import { useState, useEffect } from "react";
 import { useParams } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Star, Heart, Share2, BookOpen, MessageSquare, Plus, Loader2 } from "lucide-react";
+import { ArrowLeft, Star, Heart, Share2, BookOpen, MessageSquare, Plus, Loader2, Layers } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
+import { buildPracticeUrl, setPracticeHandoff } from "@/lib/practice-bridge";
+import { findMatchingPracticeBook } from "@shared/practice";
 
 export default function BookHub() {
     const { id } = useParams();
@@ -171,36 +173,86 @@ export default function BookHub() {
                         {book?.author_name?.[0] || "Unknown Author"}
                     </h2>
 
-                    <Button 
-                        className="w-64 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-full h-12 shadow-[0_0_20px_rgba(79,70,229,0.2)] transition-all font-medium text-base mb-4"
-                        onClick={async () => {
-                            if (!user) {
-                                setLocation('/auth');
-                                return;
-                            }
-                            try {
-                                const res = await fetch("/api/v1/reads", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({
-                                        title: book?.title || "Unknown Title",
-                                        author: book?.author_name?.[0] || "Unknown Author",
-                                        contentType: "curated",
-                                        contentUrl: id?.startsWith('openlibrary_') ? `https://openlibrary.org${book.key}` : `https://gutenberg.org/ebooks/${id}`,
-                                        intention: "think"
-                                    })
-                                });
-                                if (res.ok) {
-                                    const readData = await res.json();
-                                    setLocation(`/reader/${readData.id}`);
-                                }
-                            } catch (e) {
-                                console.error("Failed to start reading");
-                            }
-                        }}
-                    >
-                        <BookOpen className="w-4 h-4 mr-2" /> Read Now
-                    </Button>
+                    {id?.startsWith("openlibrary_") ? (
+                        <>
+                            <Button
+                                className="w-64 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-full h-12 shadow-[0_0_20px_rgba(79,70,229,0.2)] transition-all font-medium text-base mb-3"
+                                onClick={() => {
+                                    setLocation(
+                                        buildPracticeUrl({
+                                            title: book?.title,
+                                            author: book?.author_name?.[0],
+                                        })
+                                    );
+                                }}
+                            >
+                                <Layers className="w-4 h-4 mr-2" />
+                                {findMatchingPracticeBook(book?.title, book?.author_name?.[0])
+                                    ? "Practice Guided Exercise"
+                                    : "Practice This Book"}
+                            </Button>
+                            <Button
+                                variant="outline"
+                                className="w-64 bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-zinc-200 rounded-full h-11 transition-all font-medium text-sm mb-3"
+                                onClick={() => setLocation("/read-card")}
+                            >
+                                <BookOpen className="w-4 h-4 mr-2" /> Bring Your Copy (Story Vault)
+                            </Button>
+                            <p className="text-[11px] text-zinc-500 max-w-[240px] mb-4 leading-relaxed">
+                                Modern book metadata via OpenLibrary — full copyrighted text isn’t streamed, so practice or upload your own excerpt in Story Vault.
+                            </p>
+                        </>
+                    ) : (
+                        <>
+                            <Button 
+                                className="w-64 bg-indigo-600/90 hover:bg-indigo-500 text-white rounded-full h-12 shadow-[0_0_20px_rgba(79,70,229,0.2)] transition-all font-medium text-base mb-3"
+                                onClick={async () => {
+                                    if (!user) {
+                                        setLocation('/auth');
+                                        return;
+                                    }
+                                    try {
+                                        const res = await fetch("/api/v1/reads", {
+                                            method: "POST",
+                                            headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({
+                                                title: book?.title || "Unknown Title",
+                                                author: book?.author_name?.[0] || "Unknown Author",
+                                                contentType: "curated",
+                                                contentUrl: `https://gutenberg.org/ebooks/${id}`,
+                                                intention: "think"
+                                            })
+                                        });
+                                        if (res.ok) {
+                                            const readData = await res.json();
+                                            setLocation(`/reader/${readData.id}`);
+                                        }
+                                    } catch (e) {
+                                        console.error("Failed to start reading");
+                                    }
+                                }}
+                            >
+                                <BookOpen className="w-4 h-4 mr-2" /> Read Now
+                            </Button>
+                            <Button
+                                variant="outline"
+                                className="w-64 bg-white/[0.04] hover:bg-indigo-500/20 border-white/10 hover:border-indigo-400/40 text-indigo-200 rounded-full h-11 transition-all font-medium text-sm mb-4"
+                                onClick={() => {
+                                    setLocation(
+                                        buildPracticeUrl({
+                                            title: book?.title,
+                                            author: book?.author_name?.[0],
+                                        })
+                                    );
+                                }}
+                            >
+                                <Layers className="w-4 h-4 mr-2" />
+                                {findMatchingPracticeBook(book?.title, book?.author_name?.[0])
+                                    ? "Practice Guided Exercise"
+                                    : "Practice This Book"}
+                            </Button>
+                        </>
+                    )}
                     <div className="flex gap-4 text-sm text-gray-500 font-medium">
                         <span>{book?.number_of_pages_median ? `${book.number_of_pages_median} Pages` : "Unknown Pages"}</span>
                         <span>·</span>
@@ -358,6 +410,23 @@ export default function BookHub() {
                                             )}
 
                                             <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/[0.03]">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setPracticeHandoff({
+                                                            source: "book-hub",
+                                                            title: book?.title || "Book Quote",
+                                                            author: book?.author_name?.[0],
+                                                            principle: quote.quoteText,
+                                                            prompt: `Reflect on this quote: "${quote.quoteText}" — how does it show up in your life right now?`,
+                                                        });
+                                                        setLocation("/practice?handoff=1");
+                                                    }}
+                                                    className="inline-flex items-center gap-1.5 text-xs text-indigo-300 hover:text-indigo-200 transition-colors"
+                                                >
+                                                    <Layers className="w-3.5 h-3.5" />
+                                                    Practice this quote
+                                                </button>
                                                 <div className="flex items-center gap-3">
                                                     <div className="w-6 h-6 rounded-full bg-indigo-900/50 flex items-center justify-center text-[10px]">
                                                         {quote.author?.username?.[0]?.toUpperCase()}

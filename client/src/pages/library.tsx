@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
@@ -7,10 +7,11 @@ import { SEO } from "@/components/SEO";
 import { cn } from "@/lib/utils";
 import {
   Search, BookOpen, Library as LibraryIcon, Sparkles,
-  BookMarked, RefreshCw, Moon, Loader2, Trash2, Play,
+  BookMarked, RefreshCw, Moon, Loader2, Trash2, Play, Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { buildPracticeUrl } from "@/lib/practice-bridge";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 interface GutenbergBook {
@@ -20,6 +21,14 @@ interface GutenbergBook {
   coverUrl: string | null;
   epubUrl: string;
   downloadCount: number;
+}
+
+interface OpenLibraryBook {
+  key: string;
+  title: string;
+  author_name?: string[];
+  cover_i?: number;
+  first_publish_year?: number;
 }
 
 interface UserBook {
@@ -45,16 +54,29 @@ const TOPICS = [
   { label: "Occult", query: "occult mysticism", emoji: "🧿" },
 ];
 
+const MODERN_TOPICS = [
+  { label: "Money", query: "psychology of money", emoji: "💰" },
+  { label: "Habits", query: "atomic habits", emoji: "⚡" },
+  { label: "Mindset", query: "growth mindset", emoji: "🧠" },
+  { label: "Wellbeing", query: "feeling good mental health", emoji: "🌿" },
+  { label: "Manifestation", query: "think and grow rich", emoji: "✨" },
+  { label: "Stoicism", query: "meditations marcus aurelius", emoji: "⚖️" },
+  { label: "Meaning", query: "mans search for meaning", emoji: "🧭" },
+  { label: "Self-Compassion", query: "gifts of imperfection", emoji: "💜" },
+];
+
 // ─── Search Result Card ─────────────────────────────────────────────────────────
 function SearchBookCard({
   book,
   savedBook,
   onReadNow,
+  onPractice,
   isLoading,
 }: {
   book: GutenbergBook;
   savedBook: UserBook | undefined;
   onReadNow: (book: GutenbergBook) => void;
+  onPractice: (book: GutenbergBook) => void;
   isLoading: boolean;
 }) {
   const isSaved = !!savedBook;
@@ -115,18 +137,32 @@ function SearchBookCard({
         </div>
 
         {/* CTA button */}
-        <div className="mt-3">
+        <div className="mt-3 flex gap-1.5" onClick={(e) => e.stopPropagation()}>
           {isSaved ? (
-            <div className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-purple-600/20 text-purple-300 border border-purple-500/20">
+            <button
+              onClick={() => onReadNow(book)}
+              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-purple-600/20 text-purple-300 border border-purple-500/20 hover:bg-purple-600/35 hover:text-white transition-all"
+            >
               <Play className="w-3 h-3" fill="currentColor" />
-              {savedBook?.currentCfi ? "Continue Reading" : "Read Now"}
-            </div>
+              {savedBook?.currentCfi ? "Continue" : "Read Now"}
+            </button>
           ) : (
-            <div className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-indigo-600/15 text-indigo-300/70 border border-indigo-500/15 group-hover:bg-indigo-600/30 group-hover:text-indigo-200 group-hover:border-indigo-500/30 transition-all">
+            <button
+              onClick={() => onReadNow(book)}
+              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-medium bg-indigo-600/15 text-indigo-300/70 border border-indigo-500/15 hover:bg-indigo-600/30 hover:text-indigo-200 hover:border-indigo-500/30 transition-all"
+            >
               <BookOpen className="w-3 h-3" />
               {isLoading ? "Opening..." : "Add & Read"}
-            </div>
+            </button>
           )}
+          <button
+            onClick={() => onPractice(book)}
+            className="p-1.5 rounded-lg text-emerald-300/80 bg-emerald-500/10 border border-emerald-500/20 hover:text-white hover:bg-emerald-500/30 transition-all"
+            title="Practice this book"
+            aria-label={`Practice ${book.title}`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
     </div>
@@ -137,10 +173,12 @@ function SearchBookCard({
 function MyBookCard({
   book,
   onRead,
+  onPractice,
   onRemove,
 }: {
   book: UserBook;
   onRead: () => void;
+  onPractice: () => void;
   onRemove: () => void;
 }) {
   return (
@@ -194,6 +232,14 @@ function MyBookCard({
             {book.currentCfi ? "Continue" : "Read"}
           </button>
           <button
+            onClick={(e) => { e.stopPropagation(); onPractice(); }}
+            className="p-1.5 rounded-lg text-indigo-300/80 bg-indigo-500/10 border border-indigo-500/20 hover:text-white hover:bg-indigo-500/30 transition-all"
+            title="Practice this book"
+            aria-label={`Practice ${book.title}`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+          </button>
+          <button
             onClick={(e) => { e.stopPropagation(); onRemove(); }}
             className="p-1.5 rounded-lg text-white/20 hover:text-red-400/70 hover:bg-red-500/10 transition-all"
             title="Remove from library"
@@ -212,11 +258,34 @@ export default function Library() {
   const { user } = useAuth();
   const { toast } = useToast();
 
-  const [searchInput, setSearchInput] = useState("");
-  const [activeQuery, setActiveQuery] = useState("philosophy");
+  const [catalogSource, setCatalogSource] = useState<"classics" | "modern">(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("source") === "modern" ? "modern" : "classics";
+  });
+  const [searchInput, setSearchInput] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("q") || "";
+  });
+  const [activeQuery, setActiveQuery] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q");
+    if (q && q.trim()) return q.trim();
+    return params.get("source") === "modern" ? "psychology of money" : "philosophy";
+  });
   const [openingId, setOpeningId] = useState<number | null>(null);
 
-  // ── Search results (Gutendex via our backend) ──────────────────────────────
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const src = params.get("source");
+    const q = params.get("q");
+    if (src === "modern") setCatalogSource("modern");
+    if (q && q.trim()) {
+      setSearchInput(q.trim());
+      setActiveQuery(q.trim());
+    }
+  }, []);
+
+  // ── Search results (Gutendex public-domain classics) ───────────────────────
   const { data: searchData, isLoading: isSearching, isError, refetch } = useQuery<{
     success: boolean;
     data: GutenbergBook[];
@@ -227,8 +296,30 @@ export default function Library() {
       if (!res.ok) throw new Error("Search failed");
       return res.json();
     },
-    enabled: !!activeQuery,
+    enabled: !!activeQuery && catalogSource === "classics",
     staleTime: 1000 * 60 * 10,
+  });
+
+  // ── Modern Books search (OpenLibrary metadata -> Book Hub / Practice) ──────
+  const {
+    data: modernData,
+    isLoading: isSearchingModern,
+    isError: isModernError,
+    refetch: refetchModern,
+  } = useQuery<{
+    success: boolean;
+    data: OpenLibraryBook[];
+  }>({
+    queryKey: ["/api/v1/books/openlibrary/search", activeQuery],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/v1/books/openlibrary/search?query=${encodeURIComponent(activeQuery)}`
+      );
+      if (!res.ok) throw new Error("Modern book search failed");
+      return res.json();
+    },
+    enabled: !!activeQuery && catalogSource === "modern",
+    staleTime: 1000 * 60 * 30,
   });
 
   // ── User's saved library ────────────────────────────────────────────────────
@@ -309,6 +400,7 @@ export default function Library() {
   };
 
   const searchResults: GutenbergBook[] = searchData?.data ?? [];
+  const modernResults: OpenLibraryBook[] = modernData?.data ?? [];
 
   return (
     <div className="min-h-screen text-white pb-32 bg-transparent">
@@ -333,13 +425,51 @@ export default function Library() {
             Midnight Readings
           </h1>
           <p className="text-sm text-white/40 max-w-lg mx-auto font-light tracking-wide">
-            70,000+ public domain books from Project Gutenberg. Click any cover to start reading.
+            {catalogSource === "classics"
+              ? "Free public-domain classics from Project Gutenberg. Click any cover to read inside Nocturne."
+              : "Modern books via OpenLibrary—explore Book Hubs and send any title straight into Practice."}
           </p>
         </div>
       </div>
 
+      {/* ── Source Switcher (Classics vs Modern Books) ────── */}
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 relative z-30 -mt-6 mb-4 flex justify-center">
+        <div className="inline-flex p-1 rounded-2xl bg-[#0a0a12]/90 border border-white/10 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => {
+              setCatalogSource("classics");
+              if (!searchInput.trim()) setActiveQuery("philosophy");
+            }}
+            className={cn(
+              "px-4 py-1.5 rounded-xl text-xs font-medium transition-all",
+              catalogSource === "classics"
+                ? "bg-indigo-600/30 text-indigo-100 border border-indigo-500/30"
+                : "text-white/50 hover:text-white/80"
+            )}
+          >
+            Free Classic Reads (Pre-1930)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCatalogSource("modern");
+              if (!searchInput.trim()) setActiveQuery("psychology of money");
+            }}
+            className={cn(
+              "px-4 py-1.5 rounded-xl text-xs font-medium transition-all",
+              catalogSource === "modern"
+                ? "bg-emerald-600/25 text-emerald-100 border border-emerald-500/30"
+                : "text-white/50 hover:text-white/80"
+            )}
+          >
+            Modern Books (Practice & Hub)
+          </button>
+        </div>
+      </div>
+
       {/* ── Search Bar ────────────────────────────────────── */}
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 relative z-30 -mt-4 mb-10">
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 relative z-30 mb-10">
         <form onSubmit={handleSearch} className="relative group">
           <div className="absolute inset-0 bg-indigo-500/10 blur-xl rounded-2xl group-hover:bg-indigo-500/20 transition-colors duration-500" />
           <div className="relative flex items-center bg-[#0a0a12] border border-white/10 rounded-2xl p-1.5 shadow-2xl focus-within:border-indigo-500/50 transition-all">
@@ -379,6 +509,14 @@ export default function Library() {
                   key={book.id}
                   book={book}
                   onRead={() => setLocation(`/ebook-reader/${book.id}`)}
+                  onPractice={() =>
+                    setLocation(
+                      buildPracticeUrl({
+                        title: book.title,
+                        author: book.author ?? undefined,
+                      })
+                    )
+                  }
                   onRemove={() => removeBookMutation.mutate(book.id)}
                 />
               ))}
@@ -388,9 +526,11 @@ export default function Library() {
 
         {/* ── Topic Chips ──────────────────────────────────── */}
         <div className="flex flex-col items-center gap-3">
-          <p className="text-xs text-white/25 uppercase tracking-widest">Browse by night mood</p>
+          <p className="text-xs text-white/25 uppercase tracking-widest">
+            {catalogSource === "classics" ? "Browse classics by mood" : "Popular modern Practice topics"}
+          </p>
           <div className="flex flex-wrap justify-center gap-2">
-            {TOPICS.map((t) => (
+            {(catalogSource === "classics" ? TOPICS : MODERN_TOPICS).map((t) => (
               <button
                 key={t.query}
                 onClick={() => { setSearchInput(""); setActiveQuery(t.query); }}
@@ -415,12 +555,107 @@ export default function Library() {
               <h2 className="text-lg font-serif text-white/90 capitalize">{activeQuery}</h2>
             </div>
             <div className="flex items-center gap-2 text-[11px] text-white/25">
-              <Play className="w-3 h-3" />
-              Click any cover to read
+              {catalogSource === "classics" ? (
+                <>
+                  <Play className="w-3 h-3" />
+                  Click any cover to read free EPUB
+                </>
+              ) : (
+                <>
+                  <Layers className="w-3 h-3" />
+                  OpenLibrary · Hub & Practice
+                </>
+              )}
             </div>
           </div>
 
-          {isSearching ? (
+          {catalogSource === "modern" ? (
+            isSearchingModern ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <div key={i} className="animate-pulse flex flex-col rounded-2xl bg-white/5 border border-white/5 overflow-hidden">
+                    <div className="aspect-[2/3] bg-white/[0.03]" />
+                    <div className="p-3 space-y-2">
+                      <div className="h-3 bg-white/8 rounded w-3/4" />
+                      <div className="h-2.5 bg-white/5 rounded w-1/2" />
+                      <div className="h-7 bg-white/5 rounded-lg mt-2" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : isModernError ? (
+              <div className="py-20 text-center border border-white/5 bg-white/[0.01] rounded-3xl">
+                <p className="text-white/40 mb-4 text-sm">OpenLibrary is temporarily unavailable.</p>
+                <button onClick={() => refetchModern()} className="flex items-center gap-2 mx-auto text-sm text-indigo-400 hover:text-indigo-300">
+                  <RefreshCw className="w-4 h-4" /> Try again
+                </button>
+              </div>
+            ) : modernResults.length === 0 ? (
+              <div className="py-20 text-center border border-white/5 bg-white/[0.01] rounded-3xl">
+                <Search className="w-8 h-8 text-white/10 mx-auto mb-3" />
+                <p className="text-white/40 text-sm">No modern books found for that query.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                {modernResults.map((book) => {
+                  const workId = book.key.replace(/^\/works\//, "");
+                  const author = book.author_name?.[0] || "Unknown Author";
+                  return (
+                    <div
+                      key={book.key}
+                      className="group relative rounded-2xl overflow-hidden border bg-white/[0.02] border-white/5 hover:border-emerald-500/35 hover:bg-emerald-950/10 transition-all duration-300 flex flex-col h-full cursor-pointer"
+                      onClick={() => setLocation(`/book/openlibrary_${workId}`)}
+                    >
+                      <div className="aspect-[2/3] relative overflow-hidden bg-[#0d0d14] flex-shrink-0">
+                        {book.cover_i ? (
+                          <img
+                            src={`https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg`}
+                            alt={book.title}
+                            loading="lazy"
+                            className="w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity duration-500"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-950/40 to-indigo-950/40">
+                            <BookOpen className="w-10 h-10 text-white/15" />
+                          </div>
+                        )}
+                        {book.first_publish_year && (
+                          <div className="absolute top-2 right-2 bg-black/60 backdrop-blur-sm text-white/60 text-[9px] px-2 py-0.5 rounded-full">
+                            {book.first_publish_year}
+                          </div>
+                        )}
+                      </div>
+                      <div className="px-3 py-3 flex-1 flex flex-col justify-between bg-gradient-to-b from-[#0a0a10] to-[#0d0d16]">
+                        <div>
+                          <h3 className="text-[13px] font-serif text-white/90 line-clamp-2 leading-snug mb-1">
+                            {book.title}
+                          </h3>
+                          <p className="text-[11px] text-white/40 line-clamp-1">{author}</p>
+                        </div>
+                        <div className="mt-3 flex gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={() =>
+                              setLocation(buildPracticeUrl({ title: book.title, author }))
+                            }
+                            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-medium bg-emerald-600/20 text-emerald-200 border border-emerald-500/25 hover:bg-emerald-600/35 transition-all"
+                          >
+                            <Layers className="w-3 h-3" />
+                            Practice
+                          </button>
+                          <button
+                            onClick={() => setLocation(`/book/openlibrary_${workId}`)}
+                            className="px-2 py-1.5 rounded-lg text-[11px] font-medium bg-white/[0.04] text-white/60 border border-white/10 hover:text-white transition-all"
+                          >
+                            Hub
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : isSearching ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
               {Array.from({ length: 12 }).map((_, i) => (
                 <div key={i} className="animate-pulse flex flex-col rounded-2xl bg-white/5 border border-white/5 overflow-hidden">
@@ -453,6 +688,9 @@ export default function Library() {
                   book={book}
                   savedBook={savedByGutId.get(book.gutenbergId)}
                   onReadNow={handleReadNow}
+                  onPractice={(b) =>
+                    setLocation(buildPracticeUrl({ title: b.title, author: b.author }))
+                  }
                   isLoading={openingId === book.gutenbergId}
                 />
               ))}

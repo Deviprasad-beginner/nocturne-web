@@ -25,7 +25,9 @@ import {
     ChevronRight,
     Library,
     Search,
+    Layers,
 } from "lucide-react";
+import { setPracticeHandoff } from "@/lib/practice-bridge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SEO } from "@/components/SEO";
@@ -717,9 +719,38 @@ export default function ReadCard() {
                                 <Button variant="ghost" onClick={() => setActiveTab("intention")} className="text-gray-500">
                                     <ArrowLeft className="w-4 h-4 mr-2" /> Back
                                 </Button>
-                                <Button disabled={!canProceedToBegin} onClick={() => setActiveTab("begin")} className="rc-btn-next">
-                                    Continue <ArrowRight className="w-4 h-4 ml-2" />
-                                </Button>
+                                <div className="flex items-center gap-2">
+                                    <Button
+                                        variant="outline"
+                                        disabled={!canProceedToBegin}
+                                        onClick={() => {
+                                            const rawExcerpt =
+                                                inputMode === "text"
+                                                    ? pastedText.trim()
+                                                    : inputMode === "file"
+                                                    ? extractResult?.text?.trim() || ""
+                                                    : "";
+                                            setPracticeHandoff({
+                                                source: "story-vault",
+                                                title: title.trim() || "Story Vault Passage",
+                                                author: author.trim() || undefined,
+                                                principle: rawExcerpt
+                                                    ? rawExcerpt.slice(0, 400)
+                                                    : undefined,
+                                                prompt: rawExcerpt
+                                                    ? `Reflect on this passage: "${rawExcerpt.slice(0, 320)}" — how does it connect to your life tonight?`
+                                                    : undefined,
+                                            });
+                                            setLocation("/practice?handoff=1");
+                                        }}
+                                        className="bg-white/[0.04] border-white/10 text-indigo-200 hover:bg-indigo-500/20"
+                                    >
+                                        <Layers className="w-4 h-4 mr-2" /> Practice This
+                                    </Button>
+                                    <Button disabled={!canProceedToBegin} onClick={() => setActiveTab("begin")} className="rc-btn-next">
+                                        Continue <ArrowRight className="w-4 h-4 ml-2" />
+                                    </Button>
+                                </div>
                             </div>
                         </div >
                     )}

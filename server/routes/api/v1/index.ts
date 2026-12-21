@@ -28,6 +28,7 @@ import bridgesRoutes from "./bridges.routes";
 import nightcapStudioRoutes from "./nightcap-studio.routes";
 import resonanceRoutes from "./resonance.routes";
 import whispersRoutes from "./whispers.routes";
+import practiceRoutes from "./practice.routes";
 import { requireAuth } from "../../../middleware/auth.middleware";
 import { storage } from "../../../storage";
 
@@ -81,6 +82,8 @@ router.use("/nightcap", nightcapStudioRoutes);
 router.use("/resonance", resonanceRoutes);
 // Dedicated whispers routes (used by whisper-connect mobile app and web client)
 router.use("/whispers", whispersRoutes);
+// Book-to-Practice Engine (Money & Wellbeing guided exercises)
+router.use("/practice", practiceRoutes);
 
 // --- LEGACY COMPATIBILITY ROUTES ---
 // /diaries still proxied into /thoughts for web client backward compat

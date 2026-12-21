@@ -7,11 +7,10 @@ import {
   Radio,
   Lock,
   Compass,
+  Layers,
   Settings,
   User,
   LogOut,
-  Sparkles,
-  Flame,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -31,13 +30,19 @@ export function Header() {
     return null;
   }
 
-  // Core 4 Consolidated Navigation Tabs
+  // Core Navigation Tabs
   const NAV_TABS = [
-    { href: "/", label: "Home", icon: Home, description: "Compose & Check-in" },
-    { href: "/feed", label: "Feed", icon: Compass, description: "Public Whispers" },
-    { href: "/resonance", label: "Resonance", icon: Radio, description: "1:1 Live Mood Match" },
-    { href: "/sanctuary", label: "Sanctuary", icon: Lock, description: "Personal Private Vault" },
+    { href: "/", label: "Home", icon: Home, description: "Compose & Check-in", matches: ["/"] },
+    { href: "/feed", label: "Feed", icon: Compass, description: "Public Whispers", matches: ["/feed", "/whispers", "/explore"] },
+    { href: "/practice", label: "Practice", icon: Layers, description: "Book-to-Practice Exercises", matches: ["/practice"] },
+    { href: "/resonance", label: "Resonance", icon: Radio, description: "1:1 Live Mood Match", matches: ["/resonance", "/resonance-filter", "/resonance-chat"] },
+    { href: "/sanctuary", label: "Sanctuary", icon: Lock, description: "Personal Private Vault", matches: ["/sanctuary", "/diaries", "/night-thoughts", "/digital-journals", "/nightly-reflection"] },
   ];
+
+  const isTabActive = (tab: (typeof NAV_TABS)[number]) =>
+    tab.href === "/"
+      ? location === "/"
+      : tab.matches.some((prefix) => location === prefix || location.startsWith(`${prefix}/`));
 
   return (
     <>
@@ -59,7 +64,7 @@ export function Header() {
             <nav className="hidden md:flex items-center gap-1">
               {NAV_TABS.map((tab) => {
                 const Icon = tab.icon;
-                const isActive = location === tab.href;
+                const isActive = isTabActive(tab);
                 return (
                   <Link
                     key={tab.href}
@@ -83,8 +88,13 @@ export function Header() {
             {/* Standardized Settings Gear Icon */}
             <Link
               href="/settings"
-              className="w-9 h-9 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/5 flex items-center justify-center text-zinc-400 hover:text-white transition-colors"
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+                location === "/settings"
+                  ? "bg-white/[0.08] border-white/10 text-white"
+                  : "bg-white/[0.03] hover:bg-white/[0.08] border-white/5 text-zinc-400 hover:text-white"
+              }`}
               title="Settings"
+              aria-label="Settings"
             >
               <Settings className="w-4 h-4" />
             </Link>
@@ -147,7 +157,7 @@ export function Header() {
           <nav className="flex items-center gap-1.5 overflow-x-auto flex-nowrap scrollbar-none py-0.5 px-1">
             {NAV_TABS.map((tab) => {
               const Icon = tab.icon;
-              const isActive = location === tab.href;
+              const isActive = isTabActive(tab);
               return (
                 <Link
                   key={tab.href}

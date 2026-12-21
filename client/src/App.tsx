@@ -1,7 +1,6 @@
-import { Switch, Route, Link } from "wouter";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Switch, Route } from "wouter";
+import { Suspense, lazy } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { SEO } from "@/components/SEO";
 import { MusicProvider } from "@/context/MusicContext";
 import { AudioRoomProvider } from "@/context/AudioRoomContext";
 import { MusicPlayer } from "@/components/music/MusicPlayer";
@@ -44,6 +43,7 @@ const ResonanceChatRoom = lazy(() => import("@/pages/resonance-chat"));
 const Feed = lazy(() => import("@/pages/feed"));
 const Sanctuary = lazy(() => import("@/pages/sanctuary"));
 const Resonance = lazy(() => import("@/pages/resonance"));
+const Practice = lazy(() => import("@/pages/practice"));
 
 // Static Pages
 const AboutPage = lazy(() => import("@/pages/static-pages").then(m => ({ default: m.AboutPage })));
@@ -52,34 +52,8 @@ const TermsPage = lazy(() => import("@/pages/static-pages").then(m => ({ default
 const GuidelinesPage = lazy(() => import("@/pages/static-pages").then(m => ({ default: m.GuidelinesPage })));
 const ContactPage = lazy(() => import("@/pages/static-pages").then(m => ({ default: m.ContactPage })));
 
-function Landing() {
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
-      <SEO
-        title="Welcome to Nocturne"
-        description="A social platform for night owls to connect and share thoughts during late hours."
-      />
-      <div className="text-center space-y-8 max-w-md mx-auto p-8">
-        <h1 className="text-4xl font-bold text-white mb-4">Welcome to Nocturne</h1>
-        <p className="text-gray-300 text-lg">A social platform for night owls to connect and share thoughts during late hours.</p>
-        <div className="space-y-4">
-          <Link href="/auth" className="block bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
-              Sign In / Register
-          </Link>
-          <p className="text-gray-400 text-sm">Join the community</p>
-          <div className="text-center mt-6">
-            <Link href="/" className="text-gray-500 text-xs hover:text-gray-400">
-              Continue as Guest
-            </Link>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Router() {
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated } = useAuth();
 
   // Show First Night onboarding for authenticated users who haven't seen it
   if (isAuthenticated && user && !user.hasSeenOnboarding) {
@@ -117,6 +91,7 @@ function Router() {
         {/* Core Consolidated Nocturne Routes */}
         <Route path="/feed" component={Feed} />
         <Route path="/sanctuary" component={Sanctuary} />
+        <Route path="/practice" component={Practice} />
         <Route path="/resonance" component={Resonance} />
         <Route path="/whispers" component={Feed} />
         <Route path="/diaries" component={NightThoughts} />
@@ -152,136 +127,6 @@ function Router() {
     </Suspense>
   );
 }
-
-// ─── Loading Screen (Dark Glowing Circle Design) ─────────────────────
-function LoadingScreen({ message = "Loading..." }: { message?: string }) {
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        backgroundColor: "#030712",
-        backgroundImage: "radial-gradient(circle at center, rgba(30, 27, 75, 0.4) 0%, #030712 100%)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        position: "relative",
-        overflow: "hidden",
-        fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif",
-      }}
-    >
-      <style>{`
-        @keyframes spinSlow {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-        @keyframes spinSlowReverse {
-          0% { transform: rotate(360deg); }
-          100% { transform: rotate(0deg); }
-        }
-        @keyframes breathe {
-          0%, 100% { transform: scale(0.95); opacity: 0.8; }
-          50% { transform: scale(1.05); opacity: 1; }
-        }
-        @keyframes textGlow {
-          0%, 100% { text-shadow: 0 0 10px rgba(167, 139, 250, 0.2); opacity: 0.8; }
-          50% { text-shadow: 0 0 20px rgba(196, 181, 253, 0.6); opacity: 1; }
-        }
-      `}</style>
-
-      {/* Main glowing ring container */}
-      <div style={{
-        position: "relative",
-        width: 300,
-        height: 300,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}>
-
-        {/* Outer diffused ring */}
-        <div style={{
-          position: "absolute",
-          inset: -10,
-          borderRadius: "50%",
-          border: "1px solid rgba(139, 92, 246, 0.15)",
-          animation: "breathe 4s ease-in-out infinite",
-        }} />
-
-        {/* First Gradient Ring (Purple/Violet) */}
-        <div style={{
-          position: "absolute",
-          inset: 0,
-          borderRadius: "50%",
-          background: "conic-gradient(from 0deg, transparent 0%, rgba(139, 92, 246, 0.05) 30%, rgba(167, 139, 250, 0.9) 50%, rgba(139, 92, 246, 0.05) 70%, transparent 100%)",
-          animation: "spinSlow 4s linear infinite",
-          filter: "blur(3px)",
-        }} />
-
-        {/* Second Reverse Gradient Ring (Indigo/Cyan) */}
-        <div style={{
-          position: "absolute",
-          inset: 16,
-          borderRadius: "50%",
-          background: "conic-gradient(from 180deg, transparent 0%, rgba(56, 189, 248, 0.05) 30%, rgba(99, 102, 241, 0.7) 50%, rgba(56, 189, 248, 0.05) 70%, transparent 100%)",
-          animation: "spinSlowReverse 5.5s linear infinite",
-          filter: "blur(2px)",
-        }} />
-
-        {/* Core hollow masking - makes the center dark */}
-        <div style={{
-          position: "absolute",
-          inset: 4,
-          borderRadius: "50%",
-          backgroundColor: "#030712",
-          boxShadow: "inset 0 0 40px rgba(99, 102, 241, 0.15)",
-        }} />
-
-        {/* The Text Content Inside */}
-        <div style={{
-          position: "relative",
-          zIndex: 10,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 12,
-        }}>
-          <div style={{
-            fontSize: 15,
-            fontWeight: 400,
-            letterSpacing: "0.2em",
-            color: "#e2e8f0",
-            textTransform: "uppercase",
-            animation: "textGlow 3s ease-in-out infinite",
-            textAlign: "center",
-            padding: "0 20px"
-          }}>
-            {message}
-          </div>
-
-          {/* Tiny glowing dots below text */}
-          <div style={{ display: "flex", gap: 6 }}>
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                style={{
-                  width: 5,
-                  height: 5,
-                  borderRadius: "50%",
-                  backgroundColor: "#c4b5fd",
-                  boxShadow: "0 0 10px #c4b5fd",
-                  animation: `breathe 1.5s ease-in-out ${i * 0.2}s infinite`,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-
-      </div>
-    </div>
-  );
-}
-
-
 
 function App() {
   // Allow immediate access without blocking on authentication (guest mode)
