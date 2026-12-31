@@ -7,11 +7,11 @@
     "dev": "cross-env NODE_ENV=development tsx watch server/index.ts",
     "dev:full": "npm run db:push && cross-env NODE_ENV=development tsx watch server/index.ts",
     "dev:client": "vite --port 5173",
-    "build": "npx vite build && npx esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
+    "build": "npx vite build && npx tsx scripts/generate-seo.ts && npx esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
     "start": "cross-env NODE_ENV=production node dist/index.js",
     "check": "tsc",
     "db:push": "drizzle-kit push",
-    "vercel-build": "vite build",
+    "vercel-build": "vite build && tsx scripts/generate-seo.ts",
     "test": "vitest run"
   },
   "engines": {

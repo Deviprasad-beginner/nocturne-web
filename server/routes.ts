@@ -40,12 +40,16 @@ function checkWhisperRateLimit(key: string): { allowed: boolean; remainingSecond
   return { allowed: true };
 }
 
-// User resolution helper: resolves from session, JWT, Firebase UID, or generates midnight alias
-export async function resolveUserFromRequest(req: Request): Promise<{
+// User resolution helper: ONLY trusts server-verified session or JWT Bearer token.
+// NEVER trusts unverified client-supplied x-firebase-uid, body.firebaseUid, or x-user-id.
+export async function resolveUserFromRequest(
+  req: Request,
+  options: { allowGuest?: boolean } = {}
+): Promise<{
   id: string;
   anonymousHandle: string;
   firebaseUid?: string | null;
-}> {
+} | null> {
   // 1. Passport Session
   const sessionUser = (req as any).user;
   if (sessionUser && sessionUser.id) {
@@ -61,9 +65,17 @@ export async function resolveUserFromRequest(req: Request): Promise<{
   if (authHeader && authHeader.startsWith("Bearer ")) {
     try {
       const token = authHeader.substring(7);
-      const decoded = jwt.verify(token, JWT_SECRET) as any;
+      const decoded = jwt.verify(token, JWT_SECRET) as { sub?: string | number };
       if (decoded && decoded.sub) {
-        const found = await db.select().from(users).where(eq(users.id, String(decoded.sub))).limit(1);
+        const found = await db
+          .select({
+            id: users.id,
+            anonymousHandle: users.anonymousHandle,
+            firebaseUid: users.firebaseUid,
+          })
+          .from(users)
+          .where(eq(users.id, String(decoded.sub)))
+          .limit(1);
         if (found[0]) {
           return {
             id: found[0].id,
@@ -73,63 +85,25 @@ export async function resolveUserFromRequest(req: Request): Promise<{
         }
       }
     } catch {
-      // Invalid token, fall through to alternate resolution
+      // Invalid or expired token
     }
   }
 
-  // 3. Firebase UID header or body
-  const firebaseUid = (req.headers["x-firebase-uid"] as string) || req.body?.firebaseUid;
-  if (firebaseUid) {
-    const found = await db.select().from(users).where(eq(users.firebaseUid, firebaseUid)).limit(1);
-    if (found[0]) {
-      return {
-        id: found[0].id,
-        anonymousHandle: found[0].anonymousHandle,
-        firebaseUid: found[0].firebaseUid,
-      };
-    }
-
-    // Auto-create user linked to this Firebase UID
-    const handle = generateMidnightAlias();
-    const [created] = await db
-      .insert(users)
-      .values({
-        firebaseUid,
-        anonymousHandle: handle,
-      })
-      .returning();
-    return {
-      id: created.id,
-      anonymousHandle: created.anonymousHandle,
-      firebaseUid: created.firebaseUid,
-    };
+  if (!options.allowGuest) {
+    return null;
   }
 
-  // 4. Client anonymous ID header
-  const customUserId = req.headers["x-user-id"] as string;
-  if (customUserId) {
-    try {
-      const found = await db.select().from(users).where(eq(users.id, customUserId)).limit(1);
-      if (found[0]) {
-        return {
-          id: found[0].id,
-          anonymousHandle: found[0].anonymousHandle,
-          firebaseUid: found[0].firebaseUid,
-        };
-      }
-    } catch {
-      // Invalid UUID or not found
-    }
-  }
-
-  // 5. Ephemeral midnight guest: create new record
+  // 3. Ephemeral midnight guest (allowed only for public posting/queueing)
   const handle = generateMidnightAlias();
   const [guest] = await db
     .insert(users)
     .values({
       anonymousHandle: handle,
     })
-    .returning();
+    .returning({
+      id: users.id,
+      anonymousHandle: users.anonymousHandle,
+    });
 
   return {
     id: guest.id,
@@ -178,8 +152,14 @@ whispersRouter.post("/", async (req: Request, res: Response) => {
 
     const { content, mood, visibility } = parseResult.data;
 
-    // Resolve author
-    const user = await resolveUserFromRequest(req);
+    // Resolve author (allow ephemeral guest only when posting public/resonance whispers)
+    const user = await resolveUserFromRequest(req, { allowGuest: visibility !== "private" });
+    if (!user) {
+      return res.status(401).json({
+        error: "Authentication required",
+        message: "Sign in to save private whispers to your Sanctuary.",
+      });
+    }
 
     // Rate limiting: 5 whispers per 10 minutes
     const rateLimitKey = user.id || req.ip || "unknown_client";
@@ -325,7 +305,10 @@ whispersRouter.get("/feed", async (req: Request, res: Response) => {
  */
 whispersRouter.get("/sanctuary", async (req: Request, res: Response) => {
   try {
-    const user = await resolveUserFromRequest(req);
+    const user = await resolveUserFromRequest(req, { allowGuest: false });
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
 
     const items = await db
       .select({
@@ -370,7 +353,10 @@ resonanceRouter.post("/queue", async (req: Request, res: Response) => {
     }
 
     const { mood, whisperId } = parseResult.data;
-    const user = await resolveUserFromRequest(req);
+    const user = await resolveUserFromRequest(req, { allowGuest: true });
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
 
     const matchResult = await resonanceQueueService.enterQueue(
       user.id,
@@ -395,7 +381,10 @@ resonanceRouter.post("/queue", async (req: Request, res: Response) => {
  */
 resonanceRouter.post("/leave", async (req: Request, res: Response) => {
   try {
-    const user = await resolveUserFromRequest(req);
+    const user = await resolveUserFromRequest(req, { allowGuest: false });
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     resonanceQueueService.leaveQueue(user.id);
     return res.json({ success: true, message: "Left resonance queue." });
   } catch (error: any) {

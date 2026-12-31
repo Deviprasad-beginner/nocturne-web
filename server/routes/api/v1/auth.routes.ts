@@ -12,10 +12,14 @@ import { storage } from "../../../storage";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { generateMidnightAlias } from "@shared/schema";
+import { authLimiter } from "../../../middleware/rateLimiter";
 
 const scryptAsync = promisify(scrypt);
 
 const router = Router();
+
+// Apply strict auth rate limiting to all mobile auth endpoints
+router.use(authLimiter);
 
 import { JWT_SECRET, JWT_EXPIRES_IN } from "../../../config/jwt";
 
@@ -144,7 +148,9 @@ router.post("/google", asyncHandler(async (req: Request, res: Response) => {
     // Verify token with Google's tokeninfo endpoint
     let googlePayload: any;
     try {
-        const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${idToken}`);
+        const verifyRes = await fetch(
+            `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+        );
         if (!verifyRes.ok) {
             return res.status(401).json({ success: false, message: "Invalid Google token" });
         }
@@ -153,7 +159,15 @@ router.post("/google", asyncHandler(async (req: Request, res: Response) => {
         return res.status(500).json({ success: false, message: "Failed to verify Google token" });
     }
 
-    if (!googlePayload.email || !googlePayload.email_verified) {
+    const expectedAud = process.env.GOOGLE_CLIENT_ID;
+    if (process.env.NODE_ENV === "production" && !expectedAud) {
+        return res.status(503).json({ success: false, message: "Google OAuth audience is not configured" });
+    }
+    if (expectedAud && googlePayload.aud !== expectedAud) {
+        return res.status(401).json({ success: false, message: "Google token audience mismatch" });
+    }
+
+    if (!googlePayload.email || (googlePayload.email_verified !== true && googlePayload.email_verified !== "true")) {
         return res.status(401).json({ success: false, message: "Google account email not verified" });
     }
 

@@ -7,6 +7,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { buildPracticeUrl, setPracticeHandoff } from "@/lib/practice-bridge";
 import { findMatchingPracticeBook } from "@shared/practice";
+import { SEO } from "@/components/SEO";
 
 export default function BookHub() {
     const { id } = useParams();
@@ -121,6 +122,26 @@ export default function BookHub() {
 
     return (
         <div className="min-h-screen text-white relative overflow-hidden font-sans bg-transparent">
+            <SEO
+                title={book?.title ? `${book.title} — Book Hub | Nocturne` : "Book Hub | Nocturne"}
+                description={
+                    book?.title
+                        ? `Explore reviews, quotes, and guided Book-to-Practice reflections for ${book.title}${book?.author ? ` by ${book.author}` : ""} on Nocturne.`
+                        : "Discover book discussions, highlighted quotes, and guided reflection exercises on Nocturne."
+                }
+                path={id ? `/book/${id}` : "/library"}
+                schema={
+                    book?.title
+                        ? {
+                              "@context": "https://schema.org",
+                              "@type": "Book",
+                              name: book.title,
+                              ...(book.author ? { author: { "@type": "Person", name: book.author } } : {}),
+                              url: `https://nocturnesocial.in/book/${id}`,
+                          }
+                        : undefined
+                }
+            />
             {/* Ambient Lighting */}
             <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-indigo-900/20 rounded-full blur-[150px] pointer-events-none" />
             <div className="absolute top-[20%] right-[-10%] w-[40%] h-[40%] bg-purple-900/10 rounded-full blur-[120px] pointer-events-none" />

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SEO } from "@/components/SEO";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -183,6 +184,7 @@ export default function Notifications() {
 
   return (
     <div className="min-h-screen bg-transparent">
+      <SEO title="Notifications" path="/notifications" noindex />
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         {/* Header */}
         <div className="mb-8 flex items-center justify-between">

@@ -7,6 +7,43 @@
   "display": "standalone",
   "background_color": "#0a0a0c",
   "theme_color": "#0a0a0c",
+  "shortcuts": [
+    {
+      "name": "Whispers Feed",
+      "short_name": "Whispers",
+      "description": "Read and post anonymous late-night whispers",
+      "url": "/feed",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Book-to-Practice",
+      "short_name": "Practice",
+      "description": "Guided reflection & wellbeing exercises",
+      "url": "/practice",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Resonance",
+      "short_name": "Resonance",
+      "description": "1:1 live mood-matched conversation",
+      "url": "/resonance",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Soothing Night",
+      "short_name": "Music",
+      "description": "Ambient sleep and focus soundscapes",
+      "url": "/music-mood",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Sanctuary",
+      "short_name": "Sanctuary",
+      "description": "Open your private nighttime vault",
+      "url": "/sanctuary",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
   "icons": [
     {
       "src": "/favicon-48.png",

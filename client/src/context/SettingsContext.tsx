@@ -13,8 +13,12 @@ type SettingsContextType = {
   uiRadius: string;
   glassmorphism: string;
   animationIntensity: string;
+  defaultEntryRoute: string;
   setLocalPreview: (theme: string, url: string) => void;
+  setDefaultEntryRoute: (route: string) => void;
 };
+
+const DEFAULT_ENTRY_STORAGE_KEY = "nc_default_entry_route";
 
 const SettingsContext = createContext<SettingsContextType>({
   isCompactMode: false,
@@ -26,7 +30,9 @@ const SettingsContext = createContext<SettingsContextType>({
   uiRadius: "rounded",
   glassmorphism: "frosted",
   animationIntensity: "standard",
+  defaultEntryRoute: "/",
   setLocalPreview: () => {},
+  setDefaultEntryRoute: () => {},
 });
 
 export const useSettings = () => useContext(SettingsContext);
@@ -38,6 +44,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   
   const [localTheme, setLocalTheme] = React.useState<string | null>(null);
   const [localUrl, setLocalUrl] = React.useState<string | null>(null);
+  const [localEntryRoute, setLocalEntryRoute] = React.useState<string | null>(() => {
+    try {
+      return localStorage.getItem(DEFAULT_ENTRY_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
   
   const isCompactMode = prefs.compactMode ?? false;
   const fontSize = prefs.fontSize ?? "medium";
@@ -48,10 +61,19 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const uiRadius = prefs.uiRadius ?? "rounded";
   const glassmorphism = prefs.glassmorphism ?? "frosted";
   const animationIntensity = prefs.animationIntensity ?? "standard";
+  const defaultEntryRoute = localEntryRoute ?? prefs.defaultEntryRoute ?? "/";
 
   const setLocalPreview = (theme: string, url: string) => {
     setLocalTheme(theme);
     setLocalUrl(url);
+  };
+
+  const setDefaultEntryRoute = (route: string) => {
+    const clean = route.startsWith("/") ? route : "/";
+    setLocalEntryRoute(clean);
+    try {
+      localStorage.setItem(DEFAULT_ENTRY_STORAGE_KEY, clean);
+    } catch { }
   };
   
   // darkMode is forced to true for Nocturne theme as per product design, but we can respect it if we ever add a light theme
@@ -121,7 +143,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   return (
     <SettingsContext.Provider value={{ 
       isCompactMode, fontSize, accentColor, backgroundTheme, customBackgroundUrl,
-      fontFamily, uiRadius, glassmorphism, animationIntensity, setLocalPreview
+      fontFamily, uiRadius, glassmorphism, animationIntensity, defaultEntryRoute,
+      setLocalPreview, setDefaultEntryRoute
     }}>
       {children}
     </SettingsContext.Provider>

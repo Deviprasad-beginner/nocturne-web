@@ -30,16 +30,28 @@ app.use(requestId);
 // Security headers with helmet
 const isProduction = process.env.NODE_ENV === "production";
 
+// Trust reverse proxy headers (Vercel / Render / Firebase) for accurate IP rate limiting
+if (isProduction) {
+  app.set("trust proxy", 1);
+}
+
 // Warn if FRONTEND_URL is not set in production
 if (isProduction && !process.env.FRONTEND_URL) {
-  logger.warn("FRONTEND_URL not set in production — CORS will reject cross-origin requests. Set FRONTEND_URL to your domain.");
+  logger.warn("FRONTEND_URL not set in production — CORS will only allow explicit Nocturne origins. Set FRONTEND_URL to your domain.");
 }
 
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://apis.google.com", "https://www.gstatic.com", "https://www.youtube.com", "https://replit.com"],
+      scriptSrc: [
+        "'self'",
+        "'unsafe-inline'",
+        ...(!isProduction ? ["'unsafe-eval'"] : []),
+        "https://apis.google.com",
+        "https://www.gstatic.com",
+        "https://www.youtube.com",
+      ],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
@@ -78,35 +90,46 @@ app.use((_req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-// CORS configuration — explicit origin required in production
-const allowedOrigin = process.env.FRONTEND_URL || (isProduction ? false : "http://localhost:5173");
-
-// CORS — web browser origin + Expo/RN mobile dev origins
-const mobileDevOrigins = [
-  "http://localhost:8081",   // Expo Metro bundler
-  "http://localhost:19000",  // Expo Go
-  "http://localhost:19006",  // Expo web
-  "http://10.0.2.2:5000",   // Android emulator → host
-];
-
-const allowedOrigins = [
-  ...(allowedOrigin ? [allowedOrigin] : []),
-  ...(!isProduction ? mobileDevOrigins : []),
-];
+// CORS configuration — strict exact origin matching in production
+const allowedOrigins = new Set<string>(
+  [
+    process.env.FRONTEND_URL,
+    "https://nocturnesocial.in",
+    "https://www.nocturnesocial.in",
+    ...(!isProduction
+      ? [
+          "http://localhost:5173",
+          "http://localhost:5000",
+          "http://localhost:8081",   // Expo Metro bundler
+          "http://localhost:19000",  // Expo Go
+          "http://localhost:19006",  // Expo web
+          "http://10.0.2.2:5000",    // Android emulator → host
+        ]
+      : []),
+  ]
+    .filter((o): o is string => Boolean(o))
+    .map((o) => o.replace(/\/+$/, ""))
+);
 
 app.use((req, res, next) => {
   cors({
     origin: (origin, cb) => {
-      // Allow requests with no origin (native mobile, curl, Postman)
+      // Allow requests with no origin (native mobile, curl, server-to-server)
       if (!origin) return cb(null, true);
 
-      // Dynamically allow same-domain requests
-      const host = req.get('host');
-      if (host && origin.includes(host)) {
+      const normalizedOrigin = origin.replace(/\/+$/, "");
+
+      // Strict exact origin match for same-host requests
+      const host = req.get("host");
+      if (
+        host &&
+        (normalizedOrigin === `https://${host}` ||
+          (!isProduction && normalizedOrigin === `http://${host}`))
+      ) {
         return cb(null, true);
       }
 
-      if (allowedOrigins.some(o => origin.startsWith(o)) || (!isProduction)) {
+      if (allowedOrigins.has(normalizedOrigin)) {
         return cb(null, true);
       }
 
@@ -155,23 +178,19 @@ app.use("/", sitemapRouter);
   const httpServer = createServer(app);
 
   // Test database connection
-  console.log("=== ABOUT TO TEST DATABASE CONNECTION ===");
   logger.info("Testing database connection...");
-  
+
   try {
     const isConnected = await testDatabaseConnection();
-    console.log("=== DATABASE CONNECTION TEST RETURNED: " + isConnected + " ===");
+    logger.info(`Database connection status: ${isConnected ? "connected" : "unavailable"}`);
   } catch (err) {
-    console.log("=== DATABASE CONNECTION TEST THREW ERROR ===");
-    console.error(err);
+    logger.error("Database connection test failed", err);
   }
 
   // Setup authentication
-  console.log("=== SETUP AUTH ===");
   await import("./auth").then(({ setupAuth }) => setupAuth(app));
 
   // Mount legacy routes (will be gradually migrated)
-  console.log("=== REGISTER ROUTES ===");
   const server = await registerRoutes(app, httpServer);
 
   // Prevent Edge caching on API routes to avoid serving cached 401s

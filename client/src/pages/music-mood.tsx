@@ -180,19 +180,23 @@ export default function MusicMood() {
     // Playlists-related states
     const [activePlaylistId, setActivePlaylistId] = useState<number | null>(null);
 
-    // Fetch user's favorite tracks
-    const { data: favoritesResponse, isLoading: isFavoritesLoading } = useQuery<{ success: boolean; data: any[] }>({
+    // Fetch user's favorite tracks (global queryFn unwraps { success, data } -> array)
+    const { data: favoritesResponse, isLoading: isFavoritesLoading } = useQuery<any>({
         queryKey: ["/api/v1/music/favorites/tracks"],
         enabled: !!user,
     });
-    const favoriteTracks = favoritesResponse?.data ?? [];
+    const favoriteTracks = Array.isArray(favoritesResponse)
+        ? favoritesResponse
+        : (favoritesResponse?.data ?? []);
 
-    // Fetch user's playlists
-    const { data: playlistsResponse, isLoading: playlistsLoading } = useQuery<{ success: boolean; data: any[] }>({
+    // Fetch user's playlists (global queryFn unwraps { success, data } -> array)
+    const { data: playlistsResponse, isLoading: playlistsLoading } = useQuery<any>({
         queryKey: ["/api/v1/playlists"],
         enabled: !!user,
     });
-    const playlists = playlistsResponse?.data ?? [];
+    const playlists = Array.isArray(playlistsResponse)
+        ? playlistsResponse
+        : (playlistsResponse?.data ?? []);
 
     // Fetch tracks inside active playlist
     const {
@@ -203,7 +207,9 @@ export default function MusicMood() {
     } = useQuery<{ success: boolean; data: any[] }>({
         queryKey: ["playlist-tracks", activePlaylistId],
         queryFn: async () => {
-            const res = await fetch(`/api/v1/playlists/${activePlaylistId}/tracks`);
+            const res = await fetch(`/api/v1/playlists/${activePlaylistId}/tracks`, {
+                credentials: "include",
+            });
             if (!res.ok) throw new Error("Failed to fetch playlist tracks");
             return res.json();
         },
@@ -290,10 +296,10 @@ export default function MusicMood() {
         gcTime: 1000 * 60 * 20,
     });
 
-    // Default "discover" section — loads on mount regardless of selection
+    // Default "discover" section — use a single valid Jamendo tag
     const { data: discoverTracks = [], isLoading: isLoadingDiscover } = useQuery<Track[]>({
         queryKey: ["music-discover"],
-        queryFn: () => fetchTracks("relax,chill,ambient"),
+        queryFn: () => fetchTracks("ambient"),
         staleTime: 1000 * 60 * 30,
     });
 

@@ -614,10 +614,26 @@ export default function NightCircles() {
   return (
     <div className="min-h-screen text-white bg-transparent">
       <SEO
-        title="Night Circles — Intimate Late-Night Group Rooms | Nocturne"
-        description="Join intimate group discussions with night owls. Choose your vibe, connect in real-time or listen in silence, and share late-night perspectives."
+        title="Night Rooms – Anonymous Late-Night Chat & Talk | Nocturne"
+        description="Join small, anonymous late-night chat rooms to talk with people awake right now. No algorithms, no clutter—just real midnight conversations."
         path="/night-circles"
-        keywords="night circles, late night rooms, group discussions, night owls community, audio circles, nocturne"
+        keywords="anonymous late-night chat, night rooms, anonymous group chat, midnight conversations, talk at night, nocturne"
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "WebApplication",
+          name: "Night Rooms",
+          alternateName: "Nocturne Night Circles",
+          url: "https://nocturnesocial.in/night-circles",
+          applicationCategory: "SocialNetworkingApplication",
+          operatingSystem: "All",
+          description:
+            "Join small, anonymous late-night chat rooms to talk with people awake right now. No algorithms, no clutter—just real midnight conversations.",
+          isPartOf: {
+            "@type": "WebSite",
+            name: "Nocturne",
+            url: "https://nocturnesocial.in",
+          },
+        }}
       />
       {/* Join flow overlay */}
       <AnimatePresence>
@@ -657,8 +673,8 @@ export default function NightCircles() {
               <Users className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h1 className="text-[15px] font-bold text-white leading-tight">Night Circles</h1>
-              <p className="text-[11px] text-gray-500 leading-tight">Anonymous group spaces</p>
+              <h1 className="text-[15px] font-bold text-white leading-tight">Anonymous late-night chat rooms</h1>
+              <p className="text-[11px] text-gray-500 leading-tight">Real midnight conversations — no algorithms, no clutter</p>
             </div>
           </div>
 

@@ -486,6 +486,7 @@ export interface UserPreferences {
   uiRadius?: "sharp" | "rounded" | "pill";
   glassmorphism?: "solid" | "frosted" | "crystal";
   animationIntensity?: "minimal" | "standard" | "vibrant";
+  defaultEntryRoute?: string;
   // Night Diaries
   diariesPrivacy: "Private" | "Friends" | "Public";
   diariesAllowComments: boolean;

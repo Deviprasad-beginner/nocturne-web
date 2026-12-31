@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { SEO } from "@/components/SEO";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, useLocation } from "wouter";
 import { format, formatDistanceToNow, differenceInDays } from "date-fns";
@@ -146,6 +147,7 @@ export default function Profile() {
 
   return (
     <div className="min-h-screen bg-[#030308] text-slate-200 font-sans pf-container">
+      <SEO title="Profile" path="/profile" noindex />
       <style>{CSS}</style>
 
       {/* Back */}

@@ -17,6 +17,7 @@ import type { WhisperMood } from "@shared/schema";
 import "@/styles/home.css";
 import { ScannerLens } from "@/components/read-card/ScannerLens";
 import { MoonPhaseHeader } from "@/components/home/MoonPhaseHeader";
+import { HOME_CLIENT_SERVICES } from "@/lib/services";
 
 // ── Like deduplication helpers ──────────────────────────────────────────────
 const LIKED_KEY = "nc_liked_whispers";
@@ -75,97 +76,15 @@ const MOOD_PILLS: { key: WhisperMood; label: string; icon: string; bg: string; b
   { key: "grateful", label: "Grateful", icon: "✨", bg: "bg-cyan-500/10", border: "border-cyan-500/30", text: "text-cyan-400" },
 ];
 
-// Services shown on the home feed
-const SERVICES = [
-  {
-    title: "Soothing Night",
-    icon: Headphones,
-    route: "/music-mood",
-    description: "Ambient music & sounds",
-    accent: "#818cf8",
-    accentRgb: "129,140,248",
-    emoji: "🎵",
-  },
-  {
-    title: "Story Vault",
-    icon: BookOpen,
-    route: "/read-card",
-    description: "Immersive reading space",
-    accent: "#f59e0b",
-    accentRgb: "245,158,11",
-    emoji: "📖",
-  },
-  {
-    title: "Night Circles",
-    icon: Users,
-    route: "/night-circles",
-    description: "Anonymous group chats",
-    accent: "#a78bfa",
-    accentRgb: "167,139,250",
-    emoji: "🌙",
-  },
-  {
-    title: "Midnight Café",
-    icon: Coffee,
-    route: "/midnight-cafe",
-    description: "Ambient visual hangout",
-    accent: "#fb923c",
-    accentRgb: "251,146,60",
-    emoji: "☕",
-  },
-  {
-    title: "Starlit Speaker",
-    icon: Mic,
-    route: "/starlit-speaker",
-    description: "Anonymous voice rooms",
-    accent: "#34d399",
-    accentRgb: "52,211,153",
-    emoji: "🎤",
-  },
-  {
-    title: "Night Thoughts",
-    icon: Zap,
-    route: "/night-thoughts",
-    description: "Raw scroll-feed stream",
-    accent: "#fb7185",
-    accentRgb: "251,113,133",
-    emoji: "💭",
-  },
-  {
-    title: "Mind Maze",
-    icon: Brain,
-    route: "/mind-maze",
-    description: "Philosophy & puzzles",
-    accent: "#fbbf24",
-    accentRgb: "251,191,36",
-    emoji: "🧩",
-  },
-  {
-    title: "Nightcap Studio",
-    icon: Headphones,
-    route: "/nightcap-studio",
-    description: "AI affirmation · binaural beats",
-    accent: "#c084fc",
-    accentRgb: "192,132,252",
-    emoji: "🎛️",
-  },
-  {
-    title: "Library",
-    icon: BookOpen,
-    route: "/library",
-    description: "70,000+ free books",
-    accent: "#6ee7b7",
-    accentRgb: "110,231,183",
-    emoji: "📚",
-  },
-];
+// Services shown on the home feed (sourced from shared catalog)
+const SERVICES = HOME_CLIENT_SERVICES;
 
-// Music mood categories for the inline widget
+// Music mood categories for the inline widget (single reliable Jamendo tags)
 const MUSIC_MOODS = [
-  { label: "Chill", query: "lofi,chill", color: "#818cf8" },
-  { label: "Sleep", query: "sleep,ambient", color: "#60a5fa" },
-  { label: "Focus", query: "meditation,relax", color: "#34d399" },
-  { label: "Nature", query: "nature,ambient,sounds", color: "#86efac" },
+  { label: "Chill", query: "chill", color: "#818cf8" },
+  { label: "Sleep", query: "sleep", color: "#60a5fa" },
+  { label: "Focus", query: "meditation", color: "#34d399" },
+  { label: "Nature", query: "nature", color: "#86efac" },
 ];
 
 export default function Home() {
@@ -187,7 +106,7 @@ export default function Home() {
   const [homeWhisperVisibility, setHomeWhisperVisibility] = useState<"public" | "private" | "resonance">("public");
 
   // Soothing Night widget state
-  const [activeMoodQuery, setActiveMoodQuery] = useState("lofi,chill");
+  const [activeMoodQuery, setActiveMoodQuery] = useState("chill");
 
   // Live clock
   const [time, setTime] = useState(new Date());

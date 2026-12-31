@@ -23,6 +23,8 @@ import {
 import { eq, desc, and, or, gt, sql } from "drizzle-orm";
 import { requireAuth } from "../../../middleware/auth.middleware";
 import { asyncHandler } from "../../../middleware/error.middleware";
+import { createContentLimiter } from "../../../middleware/rateLimiter";
+import { evaluateContentSafety } from "../../../services/content-safety.service";
 import { logger } from "../../../utils/logger";
 
 const router = Router();
@@ -111,6 +113,7 @@ router.get(
  */
 router.post(
   "/",
+  createContentLimiter,
   asyncHandler(async (req: Request, res: Response) => {
     const user = (req as any).user;
 
@@ -135,10 +138,33 @@ router.post(
       });
     }
 
+    // Content safety check (self-harm & severe toxicity)
+    const safety = evaluateContentSafety(parsed.data.content);
+    if (!safety.isSafe) {
+      if (safety.flag === "self_harm") {
+        return res.status(422).json({
+          success: false,
+          message: safety.reason,
+          crisisResources: safety.crisisResources,
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        message: safety.reason || "Content violates Nocturne community guidelines.",
+      });
+    }
+
     const [whisper] = await db
       .insert(whispers)
       .values(parsed.data)
-      .returning();
+      .returning({
+        id: whispers.id,
+        content: whispers.content,
+        mood: whispers.mood,
+        visibility: whispers.visibility,
+        createdAt: whispers.createdAt,
+        expiresAt: whispers.expiresAt,
+      });
 
     logger.info(`[Whispers] Created whisper ${whisper.id} by user ${user?.id ?? "anonymous"}`);
 

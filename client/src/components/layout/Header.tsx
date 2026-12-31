@@ -11,7 +11,15 @@ import {
   Settings,
   User,
   LogOut,
+  LayoutGrid,
+  ArrowRight,
 } from "lucide-react";
+import { SERVICE_PILLARS, getClientServicesByPillar } from "@/lib/services";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,7 +41,7 @@ export function Header() {
   // Core Navigation Tabs
   const NAV_TABS = [
     { href: "/", label: "Home", icon: Home, description: "Compose & Check-in", matches: ["/"] },
-    { href: "/feed", label: "Feed", icon: Compass, description: "Public Whispers", matches: ["/feed", "/whispers", "/explore"] },
+    { href: "/feed", label: "Feed", icon: Compass, description: "Public Whispers", matches: ["/feed", "/whispers"] },
     { href: "/practice", label: "Practice", icon: Layers, description: "Book-to-Practice Exercises", matches: ["/practice"] },
     { href: "/resonance", label: "Resonance", icon: Radio, description: "1:1 Live Mood Match", matches: ["/resonance", "/resonance-filter", "/resonance-chat"] },
     { href: "/sanctuary", label: "Sanctuary", icon: Lock, description: "Personal Private Vault", matches: ["/sanctuary", "/diaries", "/night-thoughts", "/digital-journals", "/nightly-reflection"] },
@@ -52,9 +60,11 @@ export function Header() {
           {/* Logo & Brand */}
           <div className="flex items-center gap-8">
             <Link href="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                <Moon className="h-4 w-4 text-white" />
-              </div>
+              <img
+                src="/favicon-96.png"
+                alt="Nocturne logo"
+                className="w-8 h-8 rounded-xl shadow-lg shadow-indigo-500/20 object-cover"
+              />
               <span className="font-bold text-lg tracking-tight text-white font-sans">
                 Nocturne
               </span>
@@ -83,8 +93,77 @@ export function Header() {
             </nav>
           </div>
 
-          {/* Right Action Icons: Standardized Settings & User Profile */}
+          {/* Right Action Icons: All Doors Launcher, Settings & User Profile */}
           <div className="flex items-center gap-3">
+            {/* Compact Quick-Launcher for All Service Doors */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+                    location === "/explore"
+                      ? "bg-white/[0.08] border-white/10 text-white"
+                      : "bg-white/[0.03] hover:bg-white/[0.08] border-white/5 text-zinc-400 hover:text-white"
+                  }`}
+                  title="All Doors (Explore Services)"
+                  aria-label="All Doors (Explore Services)"
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                sideOffset={8}
+                className="w-[340px] sm:w-[420px] p-4 bg-[#0E0E14]/98 border-white/10 text-white shadow-2xl backdrop-blur-xl rounded-2xl"
+              >
+                <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/[0.06]">
+                  <div>
+                    <p className="text-sm font-semibold text-white">Nocturne Doors</p>
+                    <p className="text-[11px] text-zinc-400">Jump straight to any service</p>
+                  </div>
+                  <Link
+                    href="/explore"
+                    className="inline-flex items-center gap-1 text-xs text-indigo-300 hover:text-indigo-200 font-medium"
+                  >
+                    <span>Explore all</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[60vh] overflow-y-auto pr-1">
+                  {SERVICE_PILLARS.map((pillar) => {
+                    const items = getClientServicesByPillar(pillar.id);
+                    return (
+                      <div key={pillar.id} className="space-y-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5 px-1">
+                          <span
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{ backgroundColor: pillar.accent }}
+                          />
+                          {pillar.title}
+                        </p>
+                        {items.map((service) => {
+                          const Icon = service.icon;
+                          return (
+                            <Link
+                              key={service.id}
+                              href={service.route}
+                              className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/[0.06] transition-colors text-xs text-zinc-200"
+                            >
+                              <Icon
+                                className="w-3.5 h-3.5 shrink-0"
+                                style={{ color: service.accent }}
+                              />
+                              <span className="truncate">{service.title}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+
             {/* Standardized Settings Gear Icon */}
             <Link
               href="/settings"

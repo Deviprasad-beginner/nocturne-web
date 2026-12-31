@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
+import { SEO } from "@/components/SEO";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Quote {
@@ -245,6 +246,11 @@ export default function ResonanceDeck() {
 
   return (
     <div className="min-h-screen bg-[#030712] relative overflow-hidden">
+      <SEO
+        title="Resonance Filter — Quote-Based Mood Matching | Nocturne"
+        description="Choose a quote that matches your midnight headspace to connect anonymously with a resonant soul on Nocturne."
+        path="/resonance-filter"
+      />
       <style>{`
         @keyframes fadeSlideUp {
           from { opacity: 0; transform: translateY(24px); }

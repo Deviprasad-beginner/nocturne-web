@@ -28,6 +28,7 @@ import {
     type ReadingModeConfig,
 } from "@/lib/reading-modes";
 import type { Read, ReadSession } from "@shared/schema";
+import { SEO } from "@/components/SEO";
 
 export default function Reader() {
     const { id } = useParams<{ id: string }>();
@@ -168,6 +169,11 @@ export default function Reader() {
 
     return (
         <div className="relative" onClick={() => setShowControls((s) => !s)}>
+            <SEO
+                title={read?.title ? `${read.title} — Reader | Nocturne` : "Reader | Nocturne"}
+                path={id ? `/reader/${id}` : "/read-alone"}
+                noindex
+            />
             {/* Main reading environment */}
             {read.contentType === "curated" ? (
                 <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center animate-fadeIn relative overflow-hidden bg-transparent">

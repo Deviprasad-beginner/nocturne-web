@@ -2,19 +2,15 @@
  * sitemap.routes.ts
  *
  * Serves:
- *   GET /sitemap.xml       — Clean XML sitemap for search engines
+ *   GET /sitemap.xml       — Clean canonical XML sitemap driven by shared/services.ts
  *   GET /robots.txt        — Crawler rules with explicit disallow list
  *   GET /.well-known/security.txt — Security contact disclosure
- *
- * Registered before any SPA catch-all so these always return correct
- * content types regardless of CDN/proxy rewrites.
  */
 
 import { Router, type Request, type Response } from "express";
+import { LIVE_SERVICES, SITE_BASE_URL, STATIC_SEO_ROUTES } from "../../shared/services";
 
 const router = Router();
-
-const BASE_URL = "https://nocturnesocial.in";
 
 interface SitemapEntry {
   path: string;
@@ -23,48 +19,34 @@ interface SitemapEntry {
 }
 
 const routes: SitemapEntry[] = [
-  { path: "/",                    changefreq: "daily",   priority: 1.0 },
-  { path: "/feed",                changefreq: "daily",   priority: 0.9 },
-  { path: "/whispers",            changefreq: "daily",   priority: 0.9 },
-  { path: "/diaries",             changefreq: "daily",   priority: 0.9 },
-  { path: "/night-thoughts",      changefreq: "daily",   priority: 0.8 },
-  { path: "/sanctuary",           changefreq: "daily",   priority: 0.8 },
-  { path: "/resonance",           changefreq: "daily",   priority: 0.8 },
-  { path: "/explore",             changefreq: "daily",   priority: 0.8 },
-  { path: "/mind-maze",           changefreq: "weekly",  priority: 0.8 },
-  { path: "/night-circles",       changefreq: "weekly",  priority: 0.8 },
-  { path: "/midnight-cafe",       changefreq: "weekly",  priority: 0.8 },
-  { path: "/music-mood",          changefreq: "weekly",  priority: 0.8 },
-  { path: "/nightly-reflection",  changefreq: "weekly",  priority: 0.8 },
-  { path: "/night-conversations", changefreq: "weekly",  priority: 0.8 },
-  { path: "/digital-journals",    changefreq: "weekly",  priority: 0.8 },
-  { path: "/mindful-spaces",      changefreq: "weekly",  priority: 0.8 },
-  { path: "/starlit-speaker",     changefreq: "weekly",  priority: 0.8 },
-  { path: "/moon-messenger",      changefreq: "weekly",  priority: 0.8 },
-  { path: "/library",             changefreq: "weekly",  priority: 0.7 },
-  { path: "/read-card",           changefreq: "weekly",  priority: 0.7 },
-  { path: "/read-alone",          changefreq: "weekly",  priority: 0.7 },
-  { path: "/read-tonight",        changefreq: "weekly",  priority: 0.7 },
-  { path: "/nightcap-studio",     changefreq: "weekly",  priority: 0.7 },
-  { path: "/about",               changefreq: "monthly", priority: 0.6 },
-  { path: "/guidelines",          changefreq: "monthly", priority: 0.5 },
-  { path: "/help",                changefreq: "monthly", priority: 0.5 },
-  { path: "/privacy",             changefreq: "monthly", priority: 0.4 },
-  { path: "/privacy-policy",      changefreq: "monthly", priority: 0.4 },
-  { path: "/terms",               changefreq: "monthly", priority: 0.4 },
-  { path: "/contact",             changefreq: "monthly", priority: 0.5 },
+  { path: "/", changefreq: "daily", priority: 1.0 },
+  ...STATIC_SEO_ROUTES.map((r) => ({
+    path: r.path,
+    changefreq: r.changefreq,
+    priority: r.priority,
+  })),
+  ...LIVE_SERVICES.map((s) => ({
+    path: s.slug,
+    changefreq: s.seo.changefreq,
+    priority: s.seo.priority,
+  })),
 ];
+
+// Deduplicate canonical paths
+const uniqueRoutes = Array.from(
+  new Map(routes.map((entry) => [entry.path, entry])).values()
+);
 
 // ── /sitemap.xml ─────────────────────────────────────────────────────────────
 
 function buildSitemapXml(): string {
-  const lastmod = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
+  const lastmod = new Date().toISOString().split("T")[0];
 
-  const urlEntries = routes
+  const urlEntries = uniqueRoutes
     .map(
       ({ path, changefreq, priority }) => `
   <url>
-    <loc>${BASE_URL}${path === "/" ? "/" : path}</loc>
+    <loc>${SITE_BASE_URL}${path === "/" ? "/" : path}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>${changefreq}</changefreq>
     <priority>${priority.toFixed(1)}</priority>
@@ -83,10 +65,9 @@ ${urlEntries}
 }
 
 router.get("/sitemap.xml", (_req: Request, res: Response) => {
-  const xml = buildSitemapXml();
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=3600");
-  res.status(200).send(xml);
+  res.status(200).send(buildSitemapXml());
 });
 
 // ── /robots.txt ───────────────────────────────────────────────────────────────
@@ -94,36 +75,11 @@ router.get("/sitemap.xml", (_req: Request, res: Response) => {
 const ROBOTS_TXT = `User-agent: *
 Allow: /
 
-# Public feature pages — allow all crawlers
-Allow: /feed
-Allow: /whispers
-Allow: /diaries
-Allow: /night-thoughts
-Allow: /sanctuary
-Allow: /resonance
-Allow: /explore
-Allow: /mind-maze
-Allow: /night-circles
-Allow: /midnight-cafe
-Allow: /music-mood
-Allow: /nightly-reflection
-Allow: /night-conversations
-Allow: /digital-journals
-Allow: /mindful-spaces
-Allow: /starlit-speaker
-Allow: /moon-messenger
-Allow: /library
-Allow: /read-card
-Allow: /read-alone
-Allow: /read-tonight
-Allow: /nightcap-studio
-Allow: /about
-Allow: /guidelines
-Allow: /help
-Allow: /privacy
-Allow: /privacy-policy
-Allow: /terms
-Allow: /contact
+# Public canonical feature & static pages
+${uniqueRoutes
+  .filter((r) => r.path !== "/")
+  .map((r) => `Allow: ${r.path}`)
+  .join("\n")}
 
 # Private / user-specific routes — no indexing
 Disallow: /settings
@@ -132,12 +88,14 @@ Disallow: /notifications
 Disallow: /first-night
 Disallow: /auth
 Disallow: /login
+Disallow: /reader/
+Disallow: /ebook-reader/
 
 # API routes — never index
 Disallow: /api/
 
 # Sitemap
-Sitemap: ${BASE_URL}/sitemap.xml
+Sitemap: ${SITE_BASE_URL}/sitemap.xml
 `;
 
 router.get("/robots.txt", (_req: Request, res: Response) => {
@@ -150,10 +108,10 @@ router.get("/robots.txt", (_req: Request, res: Response) => {
 
 const SECURITY_TXT = `Contact: mailto:security@nocturnesocial.in
 Preferred-Languages: en
-Canonical: ${BASE_URL}/.well-known/security.txt
-Policy: ${BASE_URL}/privacy
+Canonical: ${SITE_BASE_URL}/.well-known/security.txt
+Policy: ${SITE_BASE_URL}/privacy
 Expires: ${new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()}
-Acknowledgments: ${BASE_URL}/help
+Acknowledgments: ${SITE_BASE_URL}/help
 `;
 
 router.get("/.well-known/security.txt", (_req: Request, res: Response) => {

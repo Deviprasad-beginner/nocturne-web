@@ -19,6 +19,8 @@ import { useSettings } from "@/context/SettingsContext";
 import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { SEO } from "@/components/SEO";
+import { LIVE_CLIENT_SERVICES } from "@/lib/services";
 import type { UserPreferences } from "@shared/schema";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -188,6 +190,7 @@ export default function Settings() {
       uiRadius: prefs.uiRadius ?? "rounded",
       glassmorphism: prefs.glassmorphism ?? "frosted",
       animationIntensity: prefs.animationIntensity ?? "standard",
+      defaultEntryRoute: prefs.defaultEntryRoute ?? "/",
       // Service defaults
       diariesPrivacy: prefs.diariesPrivacy ?? "Private",
       diariesAllowComments: prefs.diariesAllowComments ?? true,
@@ -231,7 +234,7 @@ export default function Settings() {
   const [saveTimeout, setSaveTimeout] = useState<NodeJS.Timeout | null>(null);
 
   // Use the local preview from context for instant UI feedback without waiting for backend
-  const { setLocalPreview } = useSettings();
+  const { setLocalPreview, setDefaultEntryRoute, defaultEntryRoute } = useSettings();
 
   const set = (key: string, value: any, instant: boolean = true) => {
     setSettings(prev => ({ ...prev, [key]: value }));
@@ -241,6 +244,8 @@ export default function Settings() {
       setLocalPreview(settings.backgroundTheme, value);
     } else if (key === "backgroundTheme") {
       setLocalPreview(value, settings.customBackgroundUrl);
+    } else if (key === "defaultEntryRoute") {
+      setDefaultEntryRoute(value);
     }
 
     if (instant) {
@@ -268,6 +273,7 @@ export default function Settings() {
 
   return (
     <div className="min-h-screen text-white bg-transparent">
+      <SEO title="Settings" path="/settings" noindex />
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
 
         {/* Header */}
@@ -451,6 +457,29 @@ export default function Settings() {
                       <Switch checked={settings[key]} onCheckedChange={v => set(key, v)} />
                     </div>
                   ))}
+                  <div className={row}>
+                    <div>
+                      <p className={rowLabel}>Default Start Screen</p>
+                      <p className={rowSub}>Choose which door opens when you launch Nocturne</p>
+                    </div>
+                    <Select
+                      value={settings.defaultEntryRoute || defaultEntryRoute || "/"}
+                      onValueChange={v => set("defaultEntryRoute", v)}
+                    >
+                      <SelectTrigger className="w-44 bg-white/5 border-white/10 text-white text-sm">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="bg-[#12121f] border-white/10 text-white max-h-64">
+                        <SelectItem value="/">Nocturne Home</SelectItem>
+                        <SelectItem value="/explore">Explore All Doors</SelectItem>
+                        {LIVE_CLIENT_SERVICES.map(s => (
+                          <SelectItem key={s.id} value={s.route}>
+                            {s.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   {[
                     { key: "fontSize", label: "Font Size", options: ["small", "medium", "large"] },
                     { key: "fontFamily", label: "Typography", options: ["sans", "serif", "mono", "dyslexic"] },

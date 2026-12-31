@@ -1,4 +1,46 @@
 User-agent: *
 Allow: /
 
+# Public canonical feature & discovery pages
+Allow: /explore
+Allow: /feed
+Allow: /night-thoughts
+Allow: /resonance
+Allow: /night-circles
+Allow: /midnight-cafe
+Allow: /starlit-speaker
+Allow: /moon-messenger
+Allow: /sanctuary
+Allow: /practice
+Allow: /nightly-reflection
+Allow: /digital-journals
+Allow: /mind-maze
+Allow: /music-mood
+Allow: /nightcap-studio
+Allow: /mindful-spaces
+Allow: /library
+Allow: /read-card
+Allow: /read-alone
+Allow: /read-tonight
+Allow: /about
+Allow: /guidelines
+Allow: /help
+Allow: /privacy
+Allow: /terms
+Allow: /contact
+
+# Private / user-specific routes — no indexing
+Disallow: /settings
+Disallow: /profile
+Disallow: /notifications
+Disallow: /first-night
+Disallow: /auth
+Disallow: /login
+Disallow: /reader/
+Disallow: /ebook-reader/
+
+# API routes — never index
+Disallow: /api/
+
+# Sitemap
 Sitemap: https://nocturnesocial.in/sitemap.xml

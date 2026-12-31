@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Moon, Star, Sparkles } from "lucide-react";
+import { SEO } from "@/components/SEO";
 
 export default function FirstNight() {
     const [_, setLocation] = useLocation();
@@ -47,6 +48,7 @@ export default function FirstNight() {
 
     return (
         <div className="min-h-screen flex items-center justify-center p-4 bg-transparent">
+            <SEO title="Welcome" path="/first-night" noindex />
             <div className="max-w-2xl w-full space-y-12 text-center">
 
                 {/* Stars decoration */}

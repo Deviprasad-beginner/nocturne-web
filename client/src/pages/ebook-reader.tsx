@@ -23,6 +23,7 @@ import {
   ArrowLeft, Share2, X, Send, Loader2, BookOpen, Moon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SEO } from "@/components/SEO";
 
 // ─── CODE-SPLIT: react-reader only loads when reader mounts ─────────────────
 // This keeps the main bundle lean.
@@ -290,6 +291,11 @@ export default function EbookReader() {
 
   return (
     <div className="h-screen bg-[#07070d] flex flex-col overflow-hidden">
+      <SEO
+        title={book?.title ? `${book.title} — Ebook Reader | Nocturne` : "Ebook Reader | Nocturne"}
+        path={id ? `/ebook-reader/${id}` : "/library"}
+        noindex
+      />
       {/* ── Top Bar ────────────────────────────────────────────── */}
       <div className="flex items-center justify-between px-4 py-2.5 bg-[#07070d]/95 backdrop-blur-md border-b border-white/[0.04] flex-shrink-0 z-50">
         <div className="flex items-center gap-3">

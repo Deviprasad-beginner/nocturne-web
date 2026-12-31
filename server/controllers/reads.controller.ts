@@ -1,6 +1,29 @@
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
-const pdfParse = require("pdf-parse");
+const pdfParseModule = require("pdf-parse");
+
+async function extractPdfText(buffer: Buffer): Promise<string> {
+    if (typeof pdfParseModule === "function") {
+        const result = await pdfParseModule(buffer);
+        return result?.text ?? "";
+    }
+    if (typeof pdfParseModule?.default === "function") {
+        const result = await pdfParseModule.default(buffer);
+        return result?.text ?? "";
+    }
+    if (typeof pdfParseModule?.PDFParse === "function") {
+        const parser = new pdfParseModule.PDFParse({ data: buffer });
+        try {
+            const result = await parser.getText();
+            return result?.text ?? "";
+        } finally {
+            if (typeof parser.destroy === "function") {
+                await parser.destroy();
+            }
+        }
+    }
+    throw new Error("Unsupported pdf-parse module format");
+}
 import { Request, Response } from "express";
 import { db } from "../db";
 import {
@@ -29,8 +52,7 @@ export const readsController = {
                 if (file.mimetype === "application/pdf") {
                     // Extract text from PDF
                     try {
-                        const pdfData = await pdfParse(file.buffer);
-                        content = pdfData.text;
+                        content = await extractPdfText(file.buffer);
                         contentType = "pdf";
                     } catch (error) {
                         console.error("PDF parsing error:", error);
@@ -57,12 +79,19 @@ export const readsController = {
 
             const { title, author, intention, estimatedReadTimeMinutes, isEphemeral, contentUrl } = req.body;
 
+            // FormData sends booleans and numbers as strings ("false", "5")
+            const ephemeral = isEphemeral === true || isEphemeral === "true";
+
             // Calculate estimated read time if not provided (avg 200 words per min)
-            const wordCount = content.split(/\s+/).length || 10000; // default large if it's a book
-            const calculatedReadTime = estimatedReadTimeMinutes || Math.ceil(wordCount / 200);
+            const wordCount = content.trim() ? content.trim().split(/\s+/).length : 10000;
+            const parsedEstimate = Number(estimatedReadTimeMinutes);
+            const calculatedReadTime =
+                Number.isFinite(parsedEstimate) && parsedEstimate > 0
+                    ? Math.ceil(parsedEstimate)
+                    : Math.max(1, Math.ceil(wordCount / 200));
 
             // Calculate expiration for ephemeral reads (24 hours)
-            const expiresAt = isEphemeral ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null;
+            const expiresAt = ephemeral ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null;
 
             const newRead = await db
                 .insert(reads)
@@ -77,7 +106,7 @@ export const readsController = {
                     ownerId: req.user.id,
                     visibility: "private",
                     moderationStatus: "approved",
-                    isEphemeral: isEphemeral || false,
+                    isEphemeral: ephemeral,
                     expiresAt,
                 })
                 .returning();
@@ -125,7 +154,10 @@ export const readsController = {
                 return res.status(401).json({ error: "Unauthorized" });
             }
 
-            const readId = parseInt(req.params.id);
+            const readId = parseInt(req.params.id, 10);
+            if (Number.isNaN(readId)) {
+                return res.status(400).json({ error: "Invalid read ID" });
+            }
 
             const [read] = await db
                 .select()
@@ -185,7 +217,10 @@ export const readsController = {
                 return res.status(401).json({ error: "Unauthorized" });
             }
 
-            const readId = parseInt(req.params.id);
+            const readId = parseInt(req.params.id, 10);
+            if (Number.isNaN(readId)) {
+                return res.status(400).json({ error: "Invalid read ID" });
+            }
             const { position, positionType, timeSpentSeconds, completed } = req.body;
 
             const [session] = await db
@@ -227,7 +262,10 @@ export const readsController = {
                 return res.status(401).json({ error: "Unauthorized" });
             }
 
-            const readId = parseInt(req.params.id);
+            const readId = parseInt(req.params.id, 10);
+            if (Number.isNaN(readId)) {
+                return res.status(400).json({ error: "Invalid read ID" });
+            }
 
             const [read] = await db
                 .select()

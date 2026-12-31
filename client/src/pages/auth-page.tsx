@@ -1,4 +1,5 @@
 import { useAuth } from "@/hooks/useAuth";
+import { SEO } from "@/components/SEO";
 import { Redirect, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,7 @@ export default function AuthPage() {
 
     return (
         <div className="min-h-screen relative flex flex-col bg-transparent overflow-hidden">
+            <SEO title="Sign In" path="/auth" noindex />
             {/* Ambient Background Gradient for Auth Page */}
             <div className="fixed inset-0 z-0 bg-[#020617]">
                 <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-indigo-900/40 via-[#020617] to-[#020617] opacity-80" />

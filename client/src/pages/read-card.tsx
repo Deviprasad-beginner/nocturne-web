@@ -232,8 +232,15 @@ export default function ReadCard() {
                 body: formData,
             });
             if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || "Failed to create read");
+                const text = await res.text();
+                let message = "Failed to create read";
+                try {
+                    const err = JSON.parse(text);
+                    message = err.error || err.message || message;
+                } catch {
+                    if (text) message = text;
+                }
+                throw new Error(message);
             }
             return res.json();
         },

@@ -156,10 +156,26 @@ export default function FeedPage() {
   return (
     <div className="min-h-screen bg-[#0A0A0C] text-zinc-100 pb-24 pt-6 px-4 sm:px-6">
       <SEO
-        title="Midnight Whispers & Public Feed | Nocturne"
-        description="Explore anonymous public whispers from night wanderers worldwide. Candid, unfiltered, and deeply human thoughts shared under the moonlight."
+        title="Whispers – Anonymous Thoughts & Late-Night Venting | Nocturne"
+        description="Share anonymous late-night thoughts, vent freely, and read ephemeral confessions from people awake right now. Part of the Nocturne night ecosystem."
         path="/feed"
-        keywords="whispers, anonymous whispers, night thoughts, nocturnal confessions, nocturne feed, anonymous social platform"
+        keywords="anonymous thoughts, late-night venting, ephemeral confessions, anonymous whispers, 3am thoughts, nocturne"
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "WebApplication",
+          name: "Whispers",
+          alternateName: "Nocturne Whispers",
+          url: "https://nocturnesocial.in/feed",
+          applicationCategory: "SocialNetworkingApplication",
+          operatingSystem: "All",
+          description:
+            "Share anonymous late-night thoughts, vent freely, and read ephemeral confessions from people awake right now. Part of the Nocturne night ecosystem.",
+          isPartOf: {
+            "@type": "WebSite",
+            name: "Nocturne",
+            url: "https://nocturnesocial.in",
+          },
+        }}
       />
 
       <div className="max-w-3xl mx-auto">
@@ -173,10 +189,10 @@ export default function FeedPage() {
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-2">
-              Midnight Feed
+              Anonymous thoughts &amp; late-night venting
             </h1>
             <p className="text-sm text-zinc-400 mt-0.5">
-              Whispers evaporate at 6:00 AM. Zero identities, pure expression.
+              Share anonymous venting, late-night thoughts, and ephemeral confessions that evaporate at 6:00 AM.
             </p>
           </div>
 

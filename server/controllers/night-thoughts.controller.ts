@@ -3,6 +3,20 @@ import { nightThoughtsService } from '../services/night-thoughts.service';
 import { insertNightThoughtSchema, insertNightThoughtReplySchema } from '@shared/schema';
 import { z } from 'zod';
 import { logger } from '../utils/logger';
+import { evaluateContentSafety } from '../services/content-safety.service';
+
+const updateThoughtSchema = z.object({
+    content: z.string().trim().min(1).max(5000).optional(),
+    mood: z.string().max(40).optional(),
+    topic: z.string().max(120).optional().nullable(),
+    allowReplies: z.boolean().optional(),
+    isPrivate: z.boolean().optional(),
+});
+
+function sanitizePublicThought<T extends Record<string, any>>(thought: T) {
+    const { authorId, embedding, aiMetadata, ...safe } = thought;
+    return safe;
+}
 
 export class NightThoughtsController {
     /**
@@ -16,15 +30,16 @@ export class NightThoughtsController {
 
             if (thoughtType) filters.thoughtType = thoughtType as string;
             if (isPrivate !== undefined) filters.isPrivate = isPrivate === 'true';
-            if (authorId) filters.authorId = authorId as string;
 
-            // Only show public thoughts unless requesting own thoughts
-            if (!authorId || (req.user && (authorId as string) !== req.user.id)) {
+            // Never allow enumerating another user's posts via ?authorId=
+            if (authorId && req.user && (authorId as string) === req.user.id) {
+                filters.authorId = req.user.id;
+            } else {
                 filters.isPrivate = false;
             }
 
             const thoughts = await nightThoughtsService.getAll(filters);
-            res.json(thoughts);
+            res.json(thoughts.map((t) => sanitizePublicThought(t)));
         } catch (error) {
             logger.error('Error fetching thoughts:', error);
             next(error);
@@ -63,7 +78,7 @@ export class NightThoughtsController {
                 return res.status(403).json({ error: 'This thought is private' });
             }
 
-            res.json(thought);
+            res.json(sanitizePublicThought(thought));
         } catch (error) {
             logger.error('Error fetching thought:', error);
             next(error);
@@ -82,8 +97,16 @@ export class NightThoughtsController {
                 authorId: req.user?.id || null
             });
 
+            const safety = evaluateContentSafety(validatedData.content);
+            if (!safety.isSafe) {
+                return res.status(safety.flag === 'self_harm' ? 422 : 400).json({
+                    error: safety.reason || 'Content violates community guidelines.',
+                    ...(safety.crisisResources ? { crisisResources: safety.crisisResources } : {}),
+                });
+            }
+
             const thought = await nightThoughtsService.create(validatedData);
-            res.status(201).json(thought);
+            res.status(201).json(sanitizePublicThought(thought));
         } catch (error) {
             if (error instanceof z.ZodError) {
                 return res.status(400).json({ error: 'Validation error', details: error.errors });
@@ -114,8 +137,19 @@ export class NightThoughtsController {
                 return res.status(403).json({ error: 'You can only edit your own thoughts' });
             }
 
-            const updated = await nightThoughtsService.update(id, req.body);
-            res.json(updated);
+            const parsed = updateThoughtSchema.parse(req.body);
+            if (parsed.content) {
+                const safety = evaluateContentSafety(parsed.content);
+                if (!safety.isSafe) {
+                    return res.status(safety.flag === 'self_harm' ? 422 : 400).json({
+                        error: safety.reason || 'Content violates community guidelines.',
+                        ...(safety.crisisResources ? { crisisResources: safety.crisisResources } : {}),
+                    });
+                }
+            }
+
+            const updated = await nightThoughtsService.update(id, parsed);
+            res.json(sanitizePublicThought(updated));
         } catch (error) {
             logger.error('Error updating thought:', error);
             next(error);
@@ -159,7 +193,7 @@ export class NightThoughtsController {
         try {
             const id = parseInt(req.params.id);
             const thought = await nightThoughtsService.addHeart(id);
-            res.json(thought);
+            res.json(sanitizePublicThought(thought));
         } catch (error) {
             logger.error('Error adding heart:', error);
             next(error);

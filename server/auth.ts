@@ -29,6 +29,27 @@ declare global {
 
 const scryptAsync = promisify(scrypt);
 
+/** Strip sensitive fields (password hash, internal auth IDs) before sending user JSON to clients. */
+export function toPublicUser(user: SelectUser) {
+    return {
+        id: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        email: user.email,
+        anonymousHandle: user.anonymousHandle,
+        profileImageUrl: user.profileImageUrl,
+        bio: user.bio,
+        location: user.location,
+        hasSeenOnboarding: user.hasSeenOnboarding,
+        preferences: user.preferences,
+        currentStreak: user.currentStreak,
+        nightStreak: user.nightStreak,
+        moonPhaseLevel: user.moonPhaseLevel,
+        permanentStars: user.permanentStars,
+        createdAt: user.createdAt,
+    };
+}
+
 async function hashPassword(password: string) {
     const salt = randomBytes(16).toString("hex");
     const buf = (await scryptAsync(password, salt, 64)) as Buffer;
@@ -151,8 +172,7 @@ export function setupAuth(app: Express) {
                     adminInitialised = admin.apps.length > 0;
 
                     // ── Phase 2: Verify ID Token ────────────────────────────────────
-                    // Only reached when Admin is properly initialised AND an idToken
-                    // was sent. Any rejection here means the token is genuinely bad.
+                    // Fail closed in production when Firebase Admin cannot verify tokens.
                     if (idToken && adminInitialised) {
                         try {
                             const decodedToken = await admin.auth().verifyIdToken(idToken);
@@ -163,19 +183,25 @@ export function setupAuth(app: Express) {
                             logger.error("Firebase token verification failed", verifyError.message);
                             return res.status(401).json({ error: "Invalid Firebase token" });
                         }
+                    } else if (isProduction) {
+                        logger.error("Firebase Admin not initialised in production — rejecting unverified token.");
+                        return res.status(503).json({ error: "Authentication service unavailable" });
                     } else if (idToken && !adminInitialised) {
-                        // Admin not available — cannot verify, fall back to trusting client UID
-                        logger.warn("Firebase Admin not initialised — skipping token verification, trusting client UID. Set FIREBASE_SERVICE_ACCOUNT for production security.");
+                        logger.warn("Dev mode: Firebase Admin not initialised — skipping token verification, trusting client UID.");
                     } else {
-                        logger.warn("No idToken provided — trusting client-side Firebase UID (insecure).");
+                        logger.warn("Dev mode: No idToken provided — trusting client-side Firebase UID (insecure).");
                     }
+                } else if (isProduction) {
+                    logger.error("firebase-admin package not available in production.");
+                    return res.status(503).json({ error: "Authentication service unavailable" });
                 } else {
-                    logger.warn("firebase-admin package not available — trusting client-side Firebase UID.");
+                    logger.warn("Dev mode: firebase-admin package not available — trusting client-side Firebase UID.");
                 }
             } catch (initError: any) {
-                // Admin init failed (e.g. malformed JSON in FIREBASE_SERVICE_ACCOUNT).
-                // Log it and fall back — do NOT return 401 here.
                 logger.error("Firebase Admin initialization error:", initError.message);
+                if (isProduction) {
+                    return res.status(503).json({ error: "Authentication service unavailable" });
+                }
             }
 
             // Strategy: 
@@ -243,7 +269,7 @@ export function setupAuth(app: Express) {
             // Establish local session
             req.login(user, (err) => {
                 if (err) return next(err);
-                return res.json(user);
+                return res.json(toPublicUser(user));
             });
 
         } catch (error) {
@@ -309,9 +335,10 @@ export function setupAuth(app: Express) {
             let user;
             try {
                 user = await storage.createUser({
-                    ...req.body,
                     username: parseResult.data.username,
                     password: hashedPassword,
+                    email: parseResult.data.email ? parseResult.data.email.toLowerCase() : null,
+                    anonymousHandle: generateMidnightAlias(),
                 });
             } catch (err: any) {
                 // If it's a unique constraint violation (e.g. from postgres)
@@ -323,7 +350,7 @@ export function setupAuth(app: Express) {
 
             req.login(user, (err) => {
                 if (err) return next(err);
-                res.status(201).json(user);
+                res.status(201).json(toPublicUser(user));
             });
         } catch (error) {
             next(error);
@@ -344,7 +371,7 @@ export function setupAuth(app: Express) {
             if (!user) return res.status(401).json({ success: false, error: { message: "Invalid credentials", code: "UNAUTHORIZED" } });
             req.login(user, (loginErr) => {
                 if (loginErr) return next(loginErr);
-                return res.status(200).json(user);
+                return res.status(200).json(toPublicUser(user));
             });
         })(req, res, next);
     });
@@ -359,7 +386,7 @@ export function setupAuth(app: Express) {
     app.get("/api/user", (req, res) => {
         if (!req.isAuthenticated() || !req.user) return res.sendStatus(401);
 
-        // Serve the successfully identified user straight from the session (populated by passport's `deserializeUser` from the database already)
-        res.json(req.user);
+        // Serve sanitized user projection without password hash or internal auth IDs
+        res.json(toPublicUser(req.user));
     });
 }

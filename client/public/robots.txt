@@ -1,35 +1,31 @@
-# robots.txt for Nocturne — https://nocturnesocial.in
 User-agent: *
 Allow: /
 
-# Public feature pages
-Allow: /feed
-Allow: /whispers
-Allow: /diaries
-Allow: /night-thoughts
-Allow: /sanctuary
-Allow: /resonance
+# Public canonical feature & discovery pages
 Allow: /explore
-Allow: /mind-maze
+Allow: /feed
+Allow: /night-thoughts
+Allow: /resonance
 Allow: /night-circles
 Allow: /midnight-cafe
-Allow: /music-mood
-Allow: /nightly-reflection
-Allow: /night-conversations
-Allow: /digital-journals
-Allow: /mindful-spaces
 Allow: /starlit-speaker
 Allow: /moon-messenger
+Allow: /sanctuary
+Allow: /practice
+Allow: /nightly-reflection
+Allow: /digital-journals
+Allow: /mind-maze
+Allow: /music-mood
+Allow: /nightcap-studio
+Allow: /mindful-spaces
 Allow: /library
 Allow: /read-card
 Allow: /read-alone
 Allow: /read-tonight
-Allow: /nightcap-studio
 Allow: /about
 Allow: /guidelines
 Allow: /help
 Allow: /privacy
-Allow: /privacy-policy
 Allow: /terms
 Allow: /contact
 
@@ -40,9 +36,11 @@ Disallow: /notifications
 Disallow: /first-night
 Disallow: /auth
 Disallow: /login
+Disallow: /reader/
+Disallow: /ebook-reader/
 
-# API and backend routes
+# API routes — never index
 Disallow: /api/
 
-# Sitemap location
+# Sitemap
 Sitemap: https://nocturnesocial.in/sitemap.xml

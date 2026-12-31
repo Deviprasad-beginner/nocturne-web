@@ -46,9 +46,10 @@ export function SEO({
     "url": canonicalUrl,
     "description": description,
     "isPartOf": {
+      "@id": `${BASE_URL}/#website`,
       "@type": "WebSite",
       "name": "Nocturne",
-      "url": "https://nocturnesocial.in/"
+      "url": `${BASE_URL}/`
     },
     "breadcrumb": {
       "@type": "BreadcrumbList",
@@ -57,7 +58,7 @@ export function SEO({
           "@type": "ListItem",
           "position": 1,
           "name": "Home",
-          "item": "https://nocturnesocial.in/"
+          "item": `${BASE_URL}/`
         },
         {
           "@type": "ListItem",
@@ -68,24 +69,6 @@ export function SEO({
       ]
     }
   } : undefined);
-
-  // Site‑wide WebSite schema (improves Knowledge Graph visibility)
-  const siteSchema = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "url": BASE_URL,
-    "name": "Nocturne",
-    "alternateName": "Nocturne Night Social Platform",
-    "sameAs": [
-      "https://github.com/Deviprasad-beginner/nocturne-web",
-      "https://twitter.com/NocturneSocial"
-    ],
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": `${BASE_URL}/search?q={search_term_string}`,
-      "query-input": "required name=search_term_string"
-    }
-  };
 
   return (
     <Helmet>
@@ -130,14 +113,12 @@ export function SEO({
       <meta name="twitter:image" content={image} />
       <meta name="twitter:image:alt" content={siteTitle} />
 
-      {/* Dynamic Structured Data for page */}
+      {/* Dynamic Structured Data for page (site-wide WebSite lives once in index.html) */}
       {pageSchema && (
         <script type="application/ld+json">
           {JSON.stringify(pageSchema)}
         </script>
       )}
-      {/* Site‑wide WebSite schema */}
-      <script type="application/ld+json">{JSON.stringify(siteSchema)}</script>
     </Helmet>
   );
 }

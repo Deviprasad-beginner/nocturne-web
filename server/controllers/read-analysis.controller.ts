@@ -30,7 +30,7 @@ async function analyseWithGemini(textSample: string): Promise<Omit<AnalysisResul
     const ai = getGenAI();
     if (!ai) throw new Error("No Gemini key");
 
-    const model = ai.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = ai.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     const prompt = `You are a reading-experience curator. Analyse the following text excerpt and decide which reading mode fits best.
 

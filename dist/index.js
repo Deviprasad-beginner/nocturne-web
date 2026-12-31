@@ -3394,7 +3394,8 @@ var init_night_circles_service = __esm({
 // server/auth.ts
 var auth_exports = {};
 __export(auth_exports, {
-  setupAuth: () => setupAuth
+  setupAuth: () => setupAuth,
+  toPublicUser: () => toPublicUser
 });
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
@@ -3402,6 +3403,25 @@ import session2 from "express-session";
 import { scrypt as scrypt2, randomBytes as randomBytes3, timingSafeEqual as timingSafeEqual2 } from "crypto";
 import { promisify as promisify2 } from "util";
 import { z as z12 } from "zod";
+function toPublicUser(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    email: user.email,
+    anonymousHandle: user.anonymousHandle,
+    profileImageUrl: user.profileImageUrl,
+    bio: user.bio,
+    location: user.location,
+    hasSeenOnboarding: user.hasSeenOnboarding,
+    preferences: user.preferences,
+    currentStreak: user.currentStreak,
+    nightStreak: user.nightStreak,
+    moonPhaseLevel: user.moonPhaseLevel,
+    permanentStars: user.permanentStars,
+    createdAt: user.createdAt
+  };
+}
 async function hashPassword2(password) {
   const salt = randomBytes3(16).toString("hex");
   const buf = await scryptAsync2(password, salt, 64);
@@ -3506,16 +3526,25 @@ function setupAuth(app2) {
               logger.error("Firebase token verification failed", verifyError.message);
               return res.status(401).json({ error: "Invalid Firebase token" });
             }
+          } else if (isProduction2) {
+            logger.error("Firebase Admin not initialised in production \u2014 rejecting unverified token.");
+            return res.status(503).json({ error: "Authentication service unavailable" });
           } else if (idToken && !adminInitialised) {
-            logger.warn("Firebase Admin not initialised \u2014 skipping token verification, trusting client UID. Set FIREBASE_SERVICE_ACCOUNT for production security.");
+            logger.warn("Dev mode: Firebase Admin not initialised \u2014 skipping token verification, trusting client UID.");
           } else {
-            logger.warn("No idToken provided \u2014 trusting client-side Firebase UID (insecure).");
+            logger.warn("Dev mode: No idToken provided \u2014 trusting client-side Firebase UID (insecure).");
           }
+        } else if (isProduction2) {
+          logger.error("firebase-admin package not available in production.");
+          return res.status(503).json({ error: "Authentication service unavailable" });
         } else {
-          logger.warn("firebase-admin package not available \u2014 trusting client-side Firebase UID.");
+          logger.warn("Dev mode: firebase-admin package not available \u2014 trusting client-side Firebase UID.");
         }
       } catch (initError) {
         logger.error("Firebase Admin initialization error:", initError.message);
+        if (isProduction2) {
+          return res.status(503).json({ error: "Authentication service unavailable" });
+        }
       }
       let user = await storage.getUserByGoogleId(verifiedUid);
       if (!user && verifiedEmail) {
@@ -3558,7 +3587,7 @@ function setupAuth(app2) {
       }
       req.login(user, (err) => {
         if (err) return next(err);
-        return res.json(user);
+        return res.json(toPublicUser(user));
       });
     } catch (error) {
       console.error("Auth Error:", error);
@@ -3611,9 +3640,10 @@ function setupAuth(app2) {
       let user;
       try {
         user = await storage.createUser({
-          ...req.body,
           username: parseResult.data.username,
-          password: hashedPassword
+          password: hashedPassword,
+          email: parseResult.data.email ? parseResult.data.email.toLowerCase() : null,
+          anonymousHandle: generateMidnightAlias()
         });
       } catch (err) {
         if (err.code === "23505" || err.message.includes("unique")) {
@@ -3623,7 +3653,7 @@ function setupAuth(app2) {
       }
       req.login(user, (err) => {
         if (err) return next(err);
-        res.status(201).json(user);
+        res.status(201).json(toPublicUser(user));
       });
     } catch (error) {
       next(error);
@@ -3642,7 +3672,7 @@ function setupAuth(app2) {
       if (!user) return res.status(401).json({ success: false, error: { message: "Invalid credentials", code: "UNAUTHORIZED" } });
       req.login(user, (loginErr) => {
         if (loginErr) return next(loginErr);
-        return res.status(200).json(user);
+        return res.status(200).json(toPublicUser(user));
       });
     })(req, res, next);
   });
@@ -3654,7 +3684,7 @@ function setupAuth(app2) {
   });
   app2.get("/api/user", (req, res) => {
     if (!req.isAuthenticated() || !req.user) return res.sendStatus(401);
-    res.json(req.user);
+    res.json(toPublicUser(req.user));
   });
 }
 var registerSchema, loginSchema, scryptAsync2;
@@ -3922,7 +3952,7 @@ function checkWhisperRateLimit(key2) {
   whisperRateLimits.set(key2, history);
   return { allowed: true };
 }
-async function resolveUserFromRequest(req) {
+async function resolveUserFromRequest(req, options = {}) {
   const sessionUser = req.user;
   if (sessionUser && sessionUser.id) {
     return {
@@ -3937,7 +3967,11 @@ async function resolveUserFromRequest(req) {
       const token = authHeader.substring(7);
       const decoded = jwt.verify(token, JWT_SECRET);
       if (decoded && decoded.sub) {
-        const found = await db.select().from(users).where(eq(users.id, String(decoded.sub))).limit(1);
+        const found = await db.select({
+          id: users.id,
+          anonymousHandle: users.anonymousHandle,
+          firebaseUid: users.firebaseUid
+        }).from(users).where(eq(users.id, String(decoded.sub))).limit(1);
         if (found[0]) {
           return {
             id: found[0].id,
@@ -3949,45 +3983,16 @@ async function resolveUserFromRequest(req) {
     } catch {
     }
   }
-  const firebaseUid = req.headers["x-firebase-uid"] || req.body?.firebaseUid;
-  if (firebaseUid) {
-    const found = await db.select().from(users).where(eq(users.firebaseUid, firebaseUid)).limit(1);
-    if (found[0]) {
-      return {
-        id: found[0].id,
-        anonymousHandle: found[0].anonymousHandle,
-        firebaseUid: found[0].firebaseUid
-      };
-    }
-    const handle2 = generateMidnightAlias();
-    const [created] = await db.insert(users).values({
-      firebaseUid,
-      anonymousHandle: handle2
-    }).returning();
-    return {
-      id: created.id,
-      anonymousHandle: created.anonymousHandle,
-      firebaseUid: created.firebaseUid
-    };
-  }
-  const customUserId = req.headers["x-user-id"];
-  if (customUserId) {
-    try {
-      const found = await db.select().from(users).where(eq(users.id, customUserId)).limit(1);
-      if (found[0]) {
-        return {
-          id: found[0].id,
-          anonymousHandle: found[0].anonymousHandle,
-          firebaseUid: found[0].firebaseUid
-        };
-      }
-    } catch {
-    }
+  if (!options.allowGuest) {
+    return null;
   }
   const handle = generateMidnightAlias();
   const [guest] = await db.insert(users).values({
     anonymousHandle: handle
-  }).returning();
+  }).returning({
+    id: users.id,
+    anonymousHandle: users.anonymousHandle
+  });
   return {
     id: guest.id,
     anonymousHandle: guest.anonymousHandle
@@ -4015,7 +4020,13 @@ whispersRouter.post("/", async (req, res) => {
       });
     }
     const { content, mood, visibility } = parseResult.data;
-    const user = await resolveUserFromRequest(req);
+    const user = await resolveUserFromRequest(req, { allowGuest: visibility !== "private" });
+    if (!user) {
+      return res.status(401).json({
+        error: "Authentication required",
+        message: "Sign in to save private whispers to your Sanctuary."
+      });
+    }
     const rateLimitKey = user.id || req.ip || "unknown_client";
     const limitCheck = checkWhisperRateLimit(rateLimitKey);
     if (!limitCheck.allowed) {
@@ -4117,7 +4128,10 @@ whispersRouter.get("/feed", async (req, res) => {
 });
 whispersRouter.get("/sanctuary", async (req, res) => {
   try {
-    const user = await resolveUserFromRequest(req);
+    const user = await resolveUserFromRequest(req, { allowGuest: false });
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const items = await db.select({
       id: whispers.id,
       content: whispers.content,
@@ -4146,7 +4160,10 @@ resonanceRouter.post("/queue", async (req, res) => {
       });
     }
     const { mood, whisperId } = parseResult.data;
-    const user = await resolveUserFromRequest(req);
+    const user = await resolveUserFromRequest(req, { allowGuest: true });
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const matchResult = await resonanceQueueService.enterQueue(
       user.id,
       user.anonymousHandle,
@@ -4165,7 +4182,10 @@ resonanceRouter.post("/queue", async (req, res) => {
 });
 resonanceRouter.post("/leave", async (req, res) => {
   try {
-    const user = await resolveUserFromRequest(req);
+    const user = await resolveUserFromRequest(req, { allowGuest: false });
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     resonanceQueueService.leaveQueue(user.id);
     return res.json({ success: true, message: "Left resonance queue." });
   } catch (error) {
@@ -4194,51 +4214,8 @@ import { createServer as createViteServer, createLogger } from "vite";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
-import sitemap from "vite-plugin-sitemap";
-var publicRoutes = [
-  "/",
-  "/feed",
-  "/whispers",
-  "/diaries",
-  "/night-thoughts",
-  "/sanctuary",
-  "/resonance",
-  "/explore",
-  "/mind-maze",
-  "/night-circles",
-  "/midnight-cafe",
-  "/music-mood",
-  "/nightly-reflection",
-  "/night-conversations",
-  "/digital-journals",
-  "/mindful-spaces",
-  "/starlit-speaker",
-  "/moon-messenger",
-  "/library",
-  "/read-card",
-  "/read-alone",
-  "/read-tonight",
-  "/nightcap-studio",
-  "/about",
-  "/guidelines",
-  "/help",
-  "/privacy",
-  "/privacy-policy",
-  "/terms",
-  "/contact"
-];
 var vite_config_default = defineConfig({
-  plugins: [
-    react(),
-    sitemap({
-      hostname: "https://nocturnesocial.in",
-      dynamicRoutes: publicRoutes,
-      changefreq: "weekly",
-      priority: 0.8,
-      lastmod: /* @__PURE__ */ new Date(),
-      outDir: path.resolve(import.meta.dirname, "dist/public")
-    })
-  ],
+  plugins: [react()],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),
@@ -4256,8 +4233,6 @@ var vite_config_default = defineConfig({
       strict: true,
       deny: ["**/.*"]
     },
-    // Proxy /api to the Express backend so Vite and the backend can run
-    // on different ports in development without CORS/ERR_CONNECTION_REFUSED.
     proxy: {
       "/api": {
         target: "http://localhost:5000",
@@ -5883,7 +5858,7 @@ import { Router as Router12 } from "express";
 // server/services/night-thoughts.service.ts
 init_db();
 init_schema();
-import { eq as eq15, desc as desc12, and as and9, or as or4, sql as sql10 } from "drizzle-orm";
+import { eq as eq15, desc as desc12, and as and9, or as or4, isNull, sql as sql10 } from "drizzle-orm";
 
 // server/services/ai/gemini/analyzer.ts
 init_logger();
@@ -6339,7 +6314,7 @@ var NightThoughtsService = class {
     if (!filters?.includeExpired) {
       conditions.push(
         or4(
-          eq15(nightThoughts.expiresAt, null),
+          isNull(nightThoughts.expiresAt),
           sql10`${nightThoughts.expiresAt} > NOW()`
         )
       );
@@ -6554,6 +6529,17 @@ var nightThoughtsService = new NightThoughtsService();
 init_schema();
 init_logger();
 import { z as z7 } from "zod";
+var updateThoughtSchema = z7.object({
+  content: z7.string().trim().min(1).max(5e3).optional(),
+  mood: z7.string().max(40).optional(),
+  topic: z7.string().max(120).optional().nullable(),
+  allowReplies: z7.boolean().optional(),
+  isPrivate: z7.boolean().optional()
+});
+function sanitizePublicThought(thought) {
+  const { authorId, embedding, aiMetadata, ...safe } = thought;
+  return safe;
+}
 var NightThoughtsController = class {
   /**
    * GET /api/v1/thoughts
@@ -6565,12 +6551,13 @@ var NightThoughtsController = class {
       const filters = {};
       if (thoughtType) filters.thoughtType = thoughtType;
       if (isPrivate !== void 0) filters.isPrivate = isPrivate === "true";
-      if (authorId) filters.authorId = authorId;
-      if (!authorId || req.user && authorId !== req.user.id) {
+      if (authorId && req.user && authorId === req.user.id) {
+        filters.authorId = req.user.id;
+      } else {
         filters.isPrivate = false;
       }
       const thoughts = await nightThoughtsService.getAll(filters);
-      res.json(thoughts);
+      res.json(thoughts.map((t) => sanitizePublicThought(t)));
     } catch (error) {
       logger.error("Error fetching thoughts:", error);
       next(error);
@@ -6603,7 +6590,7 @@ var NightThoughtsController = class {
       if (thought.isPrivate && (!req.user || thought.authorId !== req.user.id)) {
         return res.status(403).json({ error: "This thought is private" });
       }
-      res.json(thought);
+      res.json(sanitizePublicThought(thought));
     } catch (error) {
       logger.error("Error fetching thought:", error);
       next(error);
@@ -6619,8 +6606,15 @@ var NightThoughtsController = class {
         ...req.body,
         authorId: req.user?.id || null
       });
+      const safety = evaluateContentSafety(validatedData.content);
+      if (!safety.isSafe) {
+        return res.status(safety.flag === "self_harm" ? 422 : 400).json({
+          error: safety.reason || "Content violates community guidelines.",
+          ...safety.crisisResources ? { crisisResources: safety.crisisResources } : {}
+        });
+      }
       const thought = await nightThoughtsService.create(validatedData);
-      res.status(201).json(thought);
+      res.status(201).json(sanitizePublicThought(thought));
     } catch (error) {
       if (error instanceof z7.ZodError) {
         return res.status(400).json({ error: "Validation error", details: error.errors });
@@ -6646,8 +6640,18 @@ var NightThoughtsController = class {
       if (existing.authorId !== req.user.id) {
         return res.status(403).json({ error: "You can only edit your own thoughts" });
       }
-      const updated = await nightThoughtsService.update(id, req.body);
-      res.json(updated);
+      const parsed = updateThoughtSchema.parse(req.body);
+      if (parsed.content) {
+        const safety = evaluateContentSafety(parsed.content);
+        if (!safety.isSafe) {
+          return res.status(safety.flag === "self_harm" ? 422 : 400).json({
+            error: safety.reason || "Content violates community guidelines.",
+            ...safety.crisisResources ? { crisisResources: safety.crisisResources } : {}
+          });
+        }
+      }
+      const updated = await nightThoughtsService.update(id, parsed);
+      res.json(sanitizePublicThought(updated));
     } catch (error) {
       logger.error("Error updating thought:", error);
       next(error);
@@ -6685,7 +6689,7 @@ var NightThoughtsController = class {
     try {
       const id = parseInt(req.params.id);
       const thought = await nightThoughtsService.addHeart(id);
-      res.json(thought);
+      res.json(sanitizePublicThought(thought));
     } catch (error) {
       logger.error("Error adding heart:", error);
       next(error);
@@ -6785,9 +6789,31 @@ import { Router as Router13 } from "express";
 init_db();
 init_schema();
 import { createRequire } from "module";
-import { eq as eq16, and as and10, desc as desc13, or as or5, gt as gt2, isNull } from "drizzle-orm";
+import { eq as eq16, and as and10, desc as desc13, or as or5, gt as gt2, isNull as isNull2 } from "drizzle-orm";
 var require2 = createRequire(import.meta.url);
-var pdfParse = require2("pdf-parse");
+var pdfParseModule = require2("pdf-parse");
+async function extractPdfText(buffer) {
+  if (typeof pdfParseModule === "function") {
+    const result = await pdfParseModule(buffer);
+    return result?.text ?? "";
+  }
+  if (typeof pdfParseModule?.default === "function") {
+    const result = await pdfParseModule.default(buffer);
+    return result?.text ?? "";
+  }
+  if (typeof pdfParseModule?.PDFParse === "function") {
+    const parser = new pdfParseModule.PDFParse({ data: buffer });
+    try {
+      const result = await parser.getText();
+      return result?.text ?? "";
+    } finally {
+      if (typeof parser.destroy === "function") {
+        await parser.destroy();
+      }
+    }
+  }
+  throw new Error("Unsupported pdf-parse module format");
+}
 var readsController = {
   // Create a new read (upload or paste)
   async createRead(req, res) {
@@ -6801,8 +6827,7 @@ var readsController = {
       if (file) {
         if (file.mimetype === "application/pdf") {
           try {
-            const pdfData = await pdfParse(file.buffer);
-            content = pdfData.text;
+            content = await extractPdfText(file.buffer);
             contentType = "pdf";
           } catch (error) {
             console.error("PDF parsing error:", error);
@@ -6823,9 +6848,11 @@ var readsController = {
         return res.status(400).json({ error: "No content or URL provided" });
       }
       const { title, author, intention, estimatedReadTimeMinutes, isEphemeral, contentUrl } = req.body;
-      const wordCount = content.split(/\s+/).length || 1e4;
-      const calculatedReadTime = estimatedReadTimeMinutes || Math.ceil(wordCount / 200);
-      const expiresAt = isEphemeral ? new Date(Date.now() + 24 * 60 * 60 * 1e3) : null;
+      const ephemeral = isEphemeral === true || isEphemeral === "true";
+      const wordCount = content.trim() ? content.trim().split(/\s+/).length : 1e4;
+      const parsedEstimate = Number(estimatedReadTimeMinutes);
+      const calculatedReadTime = Number.isFinite(parsedEstimate) && parsedEstimate > 0 ? Math.ceil(parsedEstimate) : Math.max(1, Math.ceil(wordCount / 200));
+      const expiresAt = ephemeral ? new Date(Date.now() + 24 * 60 * 60 * 1e3) : null;
       const newRead = await db.insert(reads).values({
         title: title || "Untitled",
         author: author || null,
@@ -6837,7 +6864,7 @@ var readsController = {
         ownerId: req.user.id,
         visibility: "private",
         moderationStatus: "approved",
-        isEphemeral: isEphemeral || false,
+        isEphemeral: ephemeral,
         expiresAt
       }).returning();
       res.status(201).json(newRead[0]);
@@ -6857,7 +6884,7 @@ var readsController = {
           eq16(reads.ownerId, req.user.id),
           eq16(reads.visibility, "private"),
           or5(
-            isNull(reads.expiresAt),
+            isNull2(reads.expiresAt),
             gt2(reads.expiresAt, /* @__PURE__ */ new Date())
           )
         )
@@ -6874,7 +6901,10 @@ var readsController = {
       if (!req.user) {
         return res.status(401).json({ error: "Unauthorized" });
       }
-      const readId = parseInt(req.params.id);
+      const readId = parseInt(req.params.id, 10);
+      if (Number.isNaN(readId)) {
+        return res.status(400).json({ error: "Invalid read ID" });
+      }
       const [read] = await db.select().from(reads).where(eq16(reads.id, readId));
       if (!read) {
         return res.status(404).json({ error: "Read not found" });
@@ -6910,7 +6940,10 @@ var readsController = {
       if (!req.user) {
         return res.status(401).json({ error: "Unauthorized" });
       }
-      const readId = parseInt(req.params.id);
+      const readId = parseInt(req.params.id, 10);
+      if (Number.isNaN(readId)) {
+        return res.status(400).json({ error: "Invalid read ID" });
+      }
       const { position, positionType, timeSpentSeconds, completed } = req.body;
       const [session3] = await db.select().from(readSessions).where(
         and10(
@@ -6940,7 +6973,10 @@ var readsController = {
       if (!req.user) {
         return res.status(401).json({ error: "Unauthorized" });
       }
-      const readId = parseInt(req.params.id);
+      const readId = parseInt(req.params.id, 10);
+      if (Number.isNaN(readId)) {
+        return res.status(400).json({ error: "Invalid read ID" });
+      }
       const [read] = await db.select().from(reads).where(eq16(reads.id, readId));
       if (!read) {
         return res.status(404).json({ error: "Read not found" });
@@ -6989,7 +7025,7 @@ function getGenAI() {
 async function analyseWithGemini(textSample) {
   const ai = getGenAI();
   if (!ai) throw new Error("No Gemini key");
-  const model = ai.getGenerativeModel({ model: "gemini-1.5-flash" });
+  const model = ai.getGenerativeModel({ model: "gemini-2.5-flash" });
   const prompt = `You are a reading-experience curator. Analyse the following text excerpt and decide which reading mode fits best.
 
 Reading modes:
@@ -7952,6 +7988,7 @@ import { scrypt, randomBytes as randomBytes2, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 var scryptAsync = promisify(scrypt);
 var router18 = Router18();
+router18.use(authLimiter);
 async function hashPassword(password) {
   const salt = randomBytes2(16).toString("hex");
   const buf = await scryptAsync(password, salt, 64);
@@ -8041,7 +8078,9 @@ router18.post("/google", asyncHandler(async (req, res) => {
   }
   let googlePayload;
   try {
-    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${idToken}`);
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+    );
     if (!verifyRes.ok) {
       return res.status(401).json({ success: false, message: "Invalid Google token" });
     }
@@ -8049,7 +8088,14 @@ router18.post("/google", asyncHandler(async (req, res) => {
   } catch {
     return res.status(500).json({ success: false, message: "Failed to verify Google token" });
   }
-  if (!googlePayload.email || !googlePayload.email_verified) {
+  const expectedAud = process.env.GOOGLE_CLIENT_ID;
+  if (process.env.NODE_ENV === "production" && !expectedAud) {
+    return res.status(503).json({ success: false, message: "Google OAuth audience is not configured" });
+  }
+  if (expectedAud && googlePayload.aud !== expectedAud) {
+    return res.status(401).json({ success: false, message: "Google token audience mismatch" });
+  }
+  if (!googlePayload.email || googlePayload.email_verified !== true && googlePayload.email_verified !== "true") {
     return res.status(401).json({ success: false, message: "Google account email not verified" });
   }
   const email = googlePayload.email.toLowerCase();
@@ -9171,6 +9217,7 @@ router24.get(
 );
 router24.post(
   "/",
+  createContentLimiter,
   asyncHandler(async (req, res) => {
     const user = req.user;
     const rawBody = { ...req.body };
@@ -9190,7 +9237,28 @@ router24.post(
         errors: parsed.error.flatten()
       });
     }
-    const [whisper] = await db.insert(whispers).values(parsed.data).returning();
+    const safety = evaluateContentSafety(parsed.data.content);
+    if (!safety.isSafe) {
+      if (safety.flag === "self_harm") {
+        return res.status(422).json({
+          success: false,
+          message: safety.reason,
+          crisisResources: safety.crisisResources
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        message: safety.reason || "Content violates Nocturne community guidelines."
+      });
+    }
+    const [whisper] = await db.insert(whispers).values(parsed.data).returning({
+      id: whispers.id,
+      content: whispers.content,
+      mood: whispers.mood,
+      visibility: whispers.visibility,
+      createdAt: whispers.createdAt,
+      expiresAt: whispers.expiresAt
+    });
     logger.info(`[Whispers] Created whisper ${whisper.id} by user ${user?.id ?? "anonymous"}`);
     return res.status(201).json({ success: true, data: whisper });
   })
@@ -10161,46 +10229,507 @@ async function testDatabaseConnection() {
 
 // server/routes/sitemap.routes.ts
 import { Router as Router27 } from "express";
+
+// shared/services.ts
+var SITE_BASE_URL = "https://nocturnesocial.in";
+var SERVICES_CATALOG = [
+  // ── Express & Share ────────────────────────────────────────────────────────
+  {
+    id: "feed",
+    slug: "/feed",
+    pillar: "express",
+    title: "Whispers Feed",
+    appName: "Whispers",
+    tagline: "Anonymous micro-posts",
+    description: "Read and share fleeting, anonymous late-night thoughts that fade gently over time.",
+    emoji: "\u{1F4AD}",
+    accent: "#818cf8",
+    accentRgb: "129,140,248",
+    status: "live",
+    featuredOnHome: true,
+    featuredInShortcuts: true,
+    shortcutName: "Whispers",
+    seo: {
+      title: "Whispers \u2013 Anonymous Thoughts & Late-Night Venting | Nocturne",
+      description: "Share anonymous late-night thoughts, vent freely, and read ephemeral confessions from people awake right now. Part of the Nocturne night ecosystem.",
+      keywords: "anonymous thoughts, late-night venting, ephemeral confessions, anonymous whispers, 3am thoughts, nocturne",
+      changefreq: "daily",
+      priority: 0.9,
+      schemaType: "WebApplication"
+    }
+  },
+  {
+    id: "night-thoughts",
+    slug: "/night-thoughts",
+    pillar: "express",
+    title: "Night Thoughts",
+    tagline: "Raw scroll-feed stream",
+    description: "Unfiltered midnight stream for thoughts, diaries, and quiet confessions after dark.",
+    emoji: "\u{1F30C}",
+    accent: "#fb7185",
+    accentRgb: "251,113,133",
+    status: "live",
+    featuredOnHome: true,
+    seo: {
+      title: "Night Thoughts & Midnight Diaries | Nocturne",
+      description: "Explore raw midnight thoughts and shared night diaries from night owls around the world on Nocturne.",
+      keywords: "night thoughts, midnight diaries, insomniac thoughts, late night journaling, nocturne",
+      changefreq: "daily",
+      priority: 0.8
+    }
+  },
+  // ── Connect Live ───────────────────────────────────────────────────────────
+  {
+    id: "resonance",
+    slug: "/resonance",
+    pillar: "connect",
+    title: "Resonance",
+    tagline: "1:1 live mood match",
+    description: "Match privately with someone feeling the same late-night mood for an honest 1:1 chat.",
+    emoji: "\u{1F4E1}",
+    accent: "#60a5fa",
+    accentRgb: "96,165,250",
+    status: "live",
+    featuredOnHome: true,
+    featuredInShortcuts: true,
+    shortcutName: "Resonance",
+    seo: {
+      title: "Resonance \u2014 1:1 Mood-Matched Late-Night Chat | Nocturne",
+      description: "Connect one-on-one with someone sharing your exact late-night mood in a calm, anonymous conversation chamber on Nocturne.",
+      keywords: "1:1 anonymous chat, mood matching chat, late night chat, resonance, talk to a stranger at night, nocturne",
+      changefreq: "daily",
+      priority: 0.9
+    }
+  },
+  {
+    id: "night-circles",
+    slug: "/night-circles",
+    pillar: "connect",
+    title: "Night Circles",
+    appName: "Night Rooms",
+    tagline: "Anonymous group chats",
+    description: "Small, themed late-night group conversations built for warmth rather than noise.",
+    emoji: "\u{1F319}",
+    accent: "#a78bfa",
+    accentRgb: "167,139,250",
+    status: "live",
+    featuredOnHome: true,
+    seo: {
+      title: "Night Rooms \u2013 Anonymous Late-Night Chat & Talk | Nocturne",
+      description: "Join small, anonymous late-night chat rooms to talk with people awake right now. No algorithms, no clutter\u2014just real midnight conversations.",
+      keywords: "anonymous late-night chat, night rooms, anonymous group chat, midnight conversations, talk at night, nocturne",
+      changefreq: "weekly",
+      priority: 0.8,
+      schemaType: "WebApplication"
+    }
+  },
+  {
+    id: "midnight-cafe",
+    slug: "/midnight-cafe",
+    pillar: "connect",
+    title: "Midnight Caf\xE9",
+    tagline: "Ambient visual hangout",
+    description: "Pull up a chair at a quiet virtual caf\xE9 table with warm ambience and slow conversation.",
+    emoji: "\u2615",
+    accent: "#fb923c",
+    accentRgb: "251,146,60",
+    status: "live",
+    featuredOnHome: true,
+    seo: {
+      title: "Midnight Caf\xE9 \u2014 Ambient Virtual Hangout | Nocturne",
+      description: "Relax inside a quiet virtual midnight caf\xE9 with ambient sounds and slow late-night table conversations on Nocturne.",
+      keywords: "midnight cafe, virtual cafe hangout, ambient study room, late night cafe, nocturne",
+      changefreq: "weekly",
+      priority: 0.8
+    }
+  },
+  {
+    id: "starlit-speaker",
+    slug: "/starlit-speaker",
+    pillar: "connect",
+    title: "Starlit Speaker",
+    tagline: "Anonymous voice rooms",
+    description: "Practice speaking aloud, tell midnight stories, or pitch ideas in a low-pressure room.",
+    emoji: "\u{1F3A4}",
+    accent: "#34d399",
+    accentRgb: "52,211,153",
+    status: "live",
+    featuredOnHome: true,
+    seo: {
+      title: "Starlit Speaker \u2014 Anonymous Voice Practice & Rooms | Nocturne",
+      description: "Speak your thoughts aloud with timed prompts, live waveform feedback, and anonymous voice sessions on Nocturne.",
+      keywords: "anonymous voice rooms, speaking practice, late night audio room, storytelling prompts, nocturne",
+      changefreq: "weekly",
+      priority: 0.8
+    }
+  },
+  {
+    id: "moon-messenger",
+    slug: "/moon-messenger",
+    pillar: "connect",
+    title: "Moon Messenger",
+    tagline: "Random midnight pairing",
+    description: "Get paired anonymously in real time for a quiet one-off late-night conversation.",
+    emoji: "\u{1F48C}",
+    accent: "#818cf8",
+    accentRgb: "129,140,248",
+    status: "live",
+    seo: {
+      title: "Moon Messenger \u2014 Anonymous Midnight Chat Pairing | Nocturne",
+      description: "Pair anonymously with a fellow night owl for a real-time late-night conversation through Moon Messenger on Nocturne.",
+      keywords: "moon messenger, anonymous pairing chat, random late night chat, midnight messenger, nocturne",
+      changefreq: "weekly",
+      priority: 0.7
+    }
+  },
+  {
+    id: "night-conversations",
+    slug: "/night-conversations",
+    pillar: "connect",
+    title: "Night Conversations",
+    tagline: "Threaded midnight talks",
+    description: "Community discussion threads for night-shift workers, dreamers, and insomniacs.",
+    emoji: "\u{1F4AC}",
+    accent: "#94a3b8",
+    accentRgb: "148,163,184",
+    status: "beta",
+    seo: {
+      title: "Night Conversations & Insomniac Discussions | Nocturne",
+      description: "Connect with fellow insomniacs, deep thinkers, and nocturnal wanderers worldwide in honest midnight conversations.",
+      keywords: "night conversations, insomniac chat, midnight discussions, late night connection, nocturne",
+      changefreq: "weekly",
+      priority: 0.6
+    }
+  },
+  // ── Reflect & Grow ─────────────────────────────────────────────────────────
+  {
+    id: "sanctuary",
+    slug: "/sanctuary",
+    pillar: "reflect",
+    title: "Sanctuary",
+    tagline: "Personal private vault",
+    description: "Your quiet, private space for diaries, saved whispers, and midnight self-reflection.",
+    emoji: "\u{1F512}",
+    accent: "#a78bfa",
+    accentRgb: "167,139,250",
+    status: "live",
+    featuredOnHome: true,
+    featuredInShortcuts: true,
+    shortcutName: "Sanctuary",
+    seo: {
+      title: "Sanctuary \u2014 Private Nighttime Vault & Journal | Nocturne",
+      description: "Keep your private diaries, reflections, and midnight thoughts safe in your personal Nocturne Sanctuary.",
+      keywords: "private journal app, nighttime sanctuary, personal vault, anonymous diary, nocturne",
+      changefreq: "daily",
+      priority: 0.8
+    }
+  },
+  {
+    id: "practice",
+    slug: "/practice",
+    pillar: "reflect",
+    title: "Book-to-Practice",
+    tagline: "Guided exercises from books",
+    description: "Turn ideas from timeless books into short, practical Money & Wellbeing exercises.",
+    emoji: "\u{1F9E9}",
+    accent: "#34d399",
+    accentRgb: "52,211,153",
+    status: "live",
+    featuredOnHome: true,
+    featuredInShortcuts: true,
+    shortcutName: "Practice",
+    seo: {
+      title: "Book-to-Practice \u2014 Guided Reflection & Wellbeing Exercises | Nocturne",
+      description: "Apply lessons from great books with short guided exercises covering money clarity, mindfulness, and personal wellbeing.",
+      keywords: "book to practice, guided reflection exercises, wellbeing practice, money mindset exercises, nocturne",
+      changefreq: "weekly",
+      priority: 0.9
+    }
+  },
+  {
+    id: "nightly-reflection",
+    slug: "/nightly-reflection",
+    pillar: "reflect",
+    title: "Nightly Reflection",
+    tagline: "End-of-day prompts",
+    description: "Close out the day with gentle, structured reflection prompts before sleep.",
+    emoji: "\u{1F320}",
+    accent: "#c084fc",
+    accentRgb: "192,132,252",
+    status: "live",
+    seo: {
+      title: "Nightly Reflection \u2014 Guided End-of-Day Journal Prompts | Nocturne",
+      description: "Wind down with calm nightly reflection prompts designed to clear your head before sleep on Nocturne.",
+      keywords: "nightly reflection, evening journal prompts, end of day reflection, bedtime journaling, nocturne",
+      changefreq: "weekly",
+      priority: 0.8
+    }
+  },
+  {
+    id: "digital-journals",
+    slug: "/digital-journals",
+    pillar: "reflect",
+    title: "Digital Journals",
+    tagline: "Long-form quiet writing",
+    description: "Write freely in a distraction-free dark journal designed for late-night clarity.",
+    emoji: "\u{1F4D3}",
+    accent: "#fbbf24",
+    accentRgb: "251,191,36",
+    status: "live",
+    seo: {
+      title: "Digital Journals \u2014 Distraction-Free Dark Mode Journaling | Nocturne",
+      description: "Write long-form reflections in a calm, dark-mode digital journal built specifically for night-time thinkers.",
+      keywords: "digital journal, dark mode journal, late night writing app, online diary, nocturne",
+      changefreq: "weekly",
+      priority: 0.7
+    }
+  },
+  {
+    id: "mind-maze",
+    slug: "/mind-maze",
+    pillar: "reflect",
+    title: "Mind Maze",
+    tagline: "Philosophy & puzzles",
+    description: "Late-night philosophical questions, riddles, and collaborative curiosity threads.",
+    emoji: "\u{1F9E0}",
+    accent: "#fbbf24",
+    accentRgb: "251,191,36",
+    status: "live",
+    featuredOnHome: true,
+    seo: {
+      title: "Mind Maze \u2014 Late-Night Philosophy & Puzzles | Nocturne",
+      description: "Explore deep philosophical prompts, brain teasers, and midnight debates with curious minds on Nocturne.",
+      keywords: "mind maze, late night philosophy, riddles, deep questions, puzzles, nocturne",
+      changefreq: "weekly",
+      priority: 0.8
+    }
+  },
+  // ── Sound & Unwind ─────────────────────────────────────────────────────────
+  {
+    id: "music-mood",
+    slug: "/music-mood",
+    pillar: "unwind",
+    title: "Soothing Night",
+    tagline: "Ambient music & sounds",
+    description: "Curated lofi, sleep soundscapes, rain ambience, and focus audio for the night.",
+    emoji: "\u{1F3B5}",
+    accent: "#818cf8",
+    accentRgb: "129,140,248",
+    status: "live",
+    featuredOnHome: true,
+    featuredInShortcuts: true,
+    shortcutName: "Music",
+    seo: {
+      title: "Soothing Night \u2014 Ambient Sleep & Focus Music | Nocturne",
+      description: "Listen to calming ambient soundscapes, lofi beats, nature rain, and sleep music curated for late-night focus and rest.",
+      keywords: "ambient sleep music, lofi night music, soothing sounds, rain sounds for sleep, late night playlists, nocturne",
+      changefreq: "weekly",
+      priority: 0.9
+    }
+  },
+  {
+    id: "nightcap-studio",
+    slug: "/nightcap-studio",
+    pillar: "unwind",
+    title: "Nightcap Studio",
+    tagline: "AI affirmation \xB7 binaural beats",
+    description: "Blend calming binaural frequencies with personalized affirmations for restful sleep.",
+    emoji: "\u{1F39B}\uFE0F",
+    accent: "#c084fc",
+    accentRgb: "192,132,252",
+    status: "live",
+    featuredOnHome: true,
+    seo: {
+      title: "Nightcap Studio \u2014 Binaural Beats & Night Affirmations | Nocturne",
+      description: "Create soothing bedtime audio sessions combining binaural beats and personalized affirmations in Nightcap Studio.",
+      keywords: "binaural beats, night affirmations, sleep audio studio, bedtime meditation, nocturne",
+      changefreq: "weekly",
+      priority: 0.8
+    }
+  },
+  {
+    id: "mindful-spaces",
+    slug: "/mindful-spaces",
+    pillar: "unwind",
+    title: "Mindful Spaces",
+    tagline: "Breathing & calm rooms",
+    description: "Step into quiet guided environments to slow down anxious midnight thoughts.",
+    emoji: "\u{1F33F}",
+    accent: "#34d399",
+    accentRgb: "52,211,153",
+    status: "live",
+    seo: {
+      title: "Mindful Spaces \u2014 Quiet Breathing & Calm Rooms | Nocturne",
+      description: "Reset your mind after dark with calm breathing spaces and grounding exercises on Nocturne.",
+      keywords: "mindful spaces, night anxiety relief, breathing exercise, calm room, nocturne",
+      changefreq: "weekly",
+      priority: 0.7
+    }
+  },
+  // ── Read ───────────────────────────────────────────────────────────────────
+  {
+    id: "library",
+    slug: "/library",
+    pillar: "read",
+    title: "Library",
+    tagline: "70,000+ free books",
+    description: "Discover and read timeless public-domain books inside a calm night-mode reader.",
+    emoji: "\u{1F4DA}",
+    accent: "#6ee7b7",
+    accentRgb: "110,231,183",
+    status: "live",
+    featuredOnHome: true,
+    seo: {
+      title: "Nocturne Library \u2014 70,000+ Free Books for Night Reading",
+      description: "Browse and read over 70,000 free classic books in a distraction-free dark-mode reader designed for late-night reading.",
+      keywords: "free ebooks, classic books online, dark mode reader, night reading library, nocturne library",
+      changefreq: "weekly",
+      priority: 0.8
+    }
+  },
+  {
+    id: "read-card",
+    slug: "/read-card",
+    pillar: "read",
+    title: "Story Vault",
+    tagline: "Immersive reading space",
+    description: "Scan, upload, or collect meaningful passages into a serene late-night reading card.",
+    emoji: "\u{1F4D6}",
+    accent: "#f59e0b",
+    accentRgb: "245,158,11",
+    status: "live",
+    featuredOnHome: true,
+    seo: {
+      title: "Story Vault \u2014 Immersive Late-Night Reading Cards | Nocturne",
+      description: "Capture book pages and turn meaningful passages into serene, distraction-free reading cards on Nocturne.",
+      keywords: "story vault, book passage scanner, reading cards, immersive reading, nocturne",
+      changefreq: "weekly",
+      priority: 0.7
+    }
+  },
+  {
+    id: "read-alone",
+    slug: "/read-alone",
+    pillar: "read",
+    title: "Read Alone",
+    tagline: "Quiet solo reading",
+    description: "Open a serene, minimalist reading nook built strictly for quiet solo reading.",
+    emoji: "\u{1F56F}\uFE0F",
+    accent: "#fbbf24",
+    accentRgb: "251,191,36",
+    status: "live",
+    seo: {
+      title: "Read Alone \u2014 Minimalist Night Reading Nook | Nocturne",
+      description: "Enjoy uninterrupted, distraction-free reading after dark in Nocturne's Read Alone sanctuary.",
+      keywords: "read alone, quiet reading app, minimalist ebook reader, night reading, nocturne",
+      changefreq: "weekly",
+      priority: 0.7
+    }
+  },
+  {
+    id: "read-tonight",
+    slug: "/read-tonight",
+    pillar: "read",
+    title: "Read Tonight",
+    tagline: "Curated evening picks",
+    description: "Short, atmospheric recommendations curated for winding down before sleep.",
+    emoji: "\u{1F319}",
+    accent: "#f59e0b",
+    accentRgb: "245,158,11",
+    status: "live",
+    seo: {
+      title: "Read Tonight \u2014 Curated Late-Night Reading Picks | Nocturne",
+      description: "Discover calm, atmospheric stories and books curated for reading tonight on Nocturne.",
+      keywords: "read tonight, bedtime reading picks, late night books, nocturne",
+      changefreq: "weekly",
+      priority: 0.7
+    }
+  }
+];
+var STATIC_SEO_ROUTES = [
+  {
+    path: "/explore",
+    title: "Explore Nocturne \u2014 All Late-Night Services & Doors",
+    description: "Choose your door into Nocturne: anonymous whispers, 1:1 mood matching, guided Book-to-Practice exercises, ambient sleep music, private journaling, and 70,000+ free books.",
+    keywords: "explore nocturne, nocturne services, night social platform features, anonymous chat, sleep music, free books",
+    changefreq: "weekly",
+    priority: 0.9
+  },
+  {
+    path: "/about",
+    title: "About Nocturne \u2014 The Night-Time Social Platform",
+    description: "Learn why we built Nocturne: a calm, anonymous digital sanctuary for night owls, thinkers, and quiet souls after dark.",
+    keywords: "about nocturne, night social platform mission, anonymous community",
+    changefreq: "monthly",
+    priority: 0.6
+  },
+  {
+    path: "/guidelines",
+    title: "Community Guidelines | Nocturne",
+    description: "Our shared principles for keeping Nocturne safe, anonymous, kind, and calm for everyone awake after dark.",
+    keywords: "nocturne guidelines, community rules, anonymous safety",
+    changefreq: "monthly",
+    priority: 0.5
+  },
+  {
+    path: "/help",
+    title: "Help Center | Nocturne",
+    description: "Answers to common questions about privacy, anonymous posting, audio rooms, and navigating Nocturne.",
+    keywords: "nocturne help, faq, support",
+    changefreq: "monthly",
+    priority: 0.5
+  },
+  {
+    path: "/privacy",
+    title: "Privacy Policy | Nocturne",
+    description: "How Nocturne protects your anonymity, personal preferences, and private sanctuary data.",
+    keywords: "nocturne privacy policy, data protection, anonymity",
+    changefreq: "monthly",
+    priority: 0.4
+  },
+  {
+    path: "/terms",
+    title: "Terms of Service | Nocturne",
+    description: "Terms governing use of Nocturne's anonymous late-night platform and services.",
+    keywords: "nocturne terms of service, legal",
+    changefreq: "monthly",
+    priority: 0.4
+  },
+  {
+    path: "/contact",
+    title: "Contact Nocturne",
+    description: "Reach the Nocturne team for feedback, safety reports, or partnership inquiries.",
+    keywords: "contact nocturne, support email, feedback",
+    changefreq: "monthly",
+    priority: 0.5
+  }
+];
+var LIVE_SERVICES = SERVICES_CATALOG.filter((s) => s.status === "live");
+
+// server/routes/sitemap.routes.ts
 var router27 = Router27();
-var BASE_URL = "https://nocturnesocial.in";
 var routes = [
   { path: "/", changefreq: "daily", priority: 1 },
-  { path: "/feed", changefreq: "daily", priority: 0.9 },
-  { path: "/whispers", changefreq: "daily", priority: 0.9 },
-  { path: "/diaries", changefreq: "daily", priority: 0.9 },
-  { path: "/night-thoughts", changefreq: "daily", priority: 0.8 },
-  { path: "/sanctuary", changefreq: "daily", priority: 0.8 },
-  { path: "/resonance", changefreq: "daily", priority: 0.8 },
-  { path: "/explore", changefreq: "daily", priority: 0.8 },
-  { path: "/mind-maze", changefreq: "weekly", priority: 0.8 },
-  { path: "/night-circles", changefreq: "weekly", priority: 0.8 },
-  { path: "/midnight-cafe", changefreq: "weekly", priority: 0.8 },
-  { path: "/music-mood", changefreq: "weekly", priority: 0.8 },
-  { path: "/nightly-reflection", changefreq: "weekly", priority: 0.8 },
-  { path: "/night-conversations", changefreq: "weekly", priority: 0.8 },
-  { path: "/digital-journals", changefreq: "weekly", priority: 0.8 },
-  { path: "/mindful-spaces", changefreq: "weekly", priority: 0.8 },
-  { path: "/starlit-speaker", changefreq: "weekly", priority: 0.8 },
-  { path: "/moon-messenger", changefreq: "weekly", priority: 0.8 },
-  { path: "/library", changefreq: "weekly", priority: 0.7 },
-  { path: "/read-card", changefreq: "weekly", priority: 0.7 },
-  { path: "/read-alone", changefreq: "weekly", priority: 0.7 },
-  { path: "/read-tonight", changefreq: "weekly", priority: 0.7 },
-  { path: "/nightcap-studio", changefreq: "weekly", priority: 0.7 },
-  { path: "/about", changefreq: "monthly", priority: 0.6 },
-  { path: "/guidelines", changefreq: "monthly", priority: 0.5 },
-  { path: "/help", changefreq: "monthly", priority: 0.5 },
-  { path: "/privacy", changefreq: "monthly", priority: 0.4 },
-  { path: "/privacy-policy", changefreq: "monthly", priority: 0.4 },
-  { path: "/terms", changefreq: "monthly", priority: 0.4 },
-  { path: "/contact", changefreq: "monthly", priority: 0.5 }
+  ...STATIC_SEO_ROUTES.map((r) => ({
+    path: r.path,
+    changefreq: r.changefreq,
+    priority: r.priority
+  })),
+  ...LIVE_SERVICES.map((s) => ({
+    path: s.slug,
+    changefreq: s.seo.changefreq,
+    priority: s.seo.priority
+  }))
 ];
+var uniqueRoutes = Array.from(
+  new Map(routes.map((entry) => [entry.path, entry])).values()
+);
 function buildSitemapXml() {
   const lastmod = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
-  const urlEntries = routes.map(
+  const urlEntries = uniqueRoutes.map(
     ({ path: path4, changefreq, priority }) => `
   <url>
-    <loc>${BASE_URL}${path4 === "/" ? "/" : path4}</loc>
+    <loc>${SITE_BASE_URL}${path4 === "/" ? "/" : path4}</loc>
     <lastmod>${lastmod}</lastmod>
     <changefreq>${changefreq}</changefreq>
     <priority>${priority.toFixed(1)}</priority>
@@ -10216,44 +10745,15 @@ ${urlEntries}
 </urlset>`;
 }
 router27.get("/sitemap.xml", (_req, res) => {
-  const xml = buildSitemapXml();
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=3600");
-  res.status(200).send(xml);
+  res.status(200).send(buildSitemapXml());
 });
 var ROBOTS_TXT = `User-agent: *
 Allow: /
 
-# Public feature pages \u2014 allow all crawlers
-Allow: /feed
-Allow: /whispers
-Allow: /diaries
-Allow: /night-thoughts
-Allow: /sanctuary
-Allow: /resonance
-Allow: /explore
-Allow: /mind-maze
-Allow: /night-circles
-Allow: /midnight-cafe
-Allow: /music-mood
-Allow: /nightly-reflection
-Allow: /night-conversations
-Allow: /digital-journals
-Allow: /mindful-spaces
-Allow: /starlit-speaker
-Allow: /moon-messenger
-Allow: /library
-Allow: /read-card
-Allow: /read-alone
-Allow: /read-tonight
-Allow: /nightcap-studio
-Allow: /about
-Allow: /guidelines
-Allow: /help
-Allow: /privacy
-Allow: /privacy-policy
-Allow: /terms
-Allow: /contact
+# Public canonical feature & static pages
+${uniqueRoutes.filter((r) => r.path !== "/").map((r) => `Allow: ${r.path}`).join("\n")}
 
 # Private / user-specific routes \u2014 no indexing
 Disallow: /settings
@@ -10262,12 +10762,14 @@ Disallow: /notifications
 Disallow: /first-night
 Disallow: /auth
 Disallow: /login
+Disallow: /reader/
+Disallow: /ebook-reader/
 
 # API routes \u2014 never index
 Disallow: /api/
 
 # Sitemap
-Sitemap: ${BASE_URL}/sitemap.xml
+Sitemap: ${SITE_BASE_URL}/sitemap.xml
 `;
 router27.get("/robots.txt", (_req, res) => {
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -10276,10 +10778,10 @@ router27.get("/robots.txt", (_req, res) => {
 });
 var SECURITY_TXT = `Contact: mailto:security@nocturnesocial.in
 Preferred-Languages: en
-Canonical: ${BASE_URL}/.well-known/security.txt
-Policy: ${BASE_URL}/privacy
+Canonical: ${SITE_BASE_URL}/.well-known/security.txt
+Policy: ${SITE_BASE_URL}/privacy
 Expires: ${new Date(Date.now() + 365 * 24 * 60 * 60 * 1e3).toISOString()}
-Acknowledgments: ${BASE_URL}/help
+Acknowledgments: ${SITE_BASE_URL}/help
 `;
 router27.get("/.well-known/security.txt", (_req, res) => {
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -10293,14 +10795,24 @@ config2({ override: true });
 var app = express3();
 app.use(requestId);
 var isProduction = process.env.NODE_ENV === "production";
+if (isProduction) {
+  app.set("trust proxy", 1);
+}
 if (isProduction && !process.env.FRONTEND_URL) {
-  logger.warn("FRONTEND_URL not set in production \u2014 CORS will reject cross-origin requests. Set FRONTEND_URL to your domain.");
+  logger.warn("FRONTEND_URL not set in production \u2014 CORS will only allow explicit Nocturne origins. Set FRONTEND_URL to your domain.");
 }
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://apis.google.com", "https://www.gstatic.com", "https://www.youtube.com", "https://replit.com"],
+      scriptSrc: [
+        "'self'",
+        "'unsafe-inline'",
+        ...!isProduction ? ["'unsafe-eval'"] : [],
+        "https://apis.google.com",
+        "https://www.gstatic.com",
+        "https://www.youtube.com"
+      ],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
@@ -10339,30 +10851,35 @@ app.use((_req, res, next) => {
   );
   next();
 });
-var allowedOrigin = process.env.FRONTEND_URL || (isProduction ? false : "http://localhost:5173");
-var mobileDevOrigins = [
-  "http://localhost:8081",
-  // Expo Metro bundler
-  "http://localhost:19000",
-  // Expo Go
-  "http://localhost:19006",
-  // Expo web
-  "http://10.0.2.2:5000"
-  // Android emulator → host
-];
-var allowedOrigins = [
-  ...allowedOrigin ? [allowedOrigin] : [],
-  ...!isProduction ? mobileDevOrigins : []
-];
+var allowedOrigins = new Set(
+  [
+    process.env.FRONTEND_URL,
+    "https://nocturnesocial.in",
+    "https://www.nocturnesocial.in",
+    ...!isProduction ? [
+      "http://localhost:5173",
+      "http://localhost:5000",
+      "http://localhost:8081",
+      // Expo Metro bundler
+      "http://localhost:19000",
+      // Expo Go
+      "http://localhost:19006",
+      // Expo web
+      "http://10.0.2.2:5000"
+      // Android emulator → host
+    ] : []
+  ].filter((o) => Boolean(o)).map((o) => o.replace(/\/+$/, ""))
+);
 app.use((req, res, next) => {
   cors({
     origin: (origin, cb) => {
       if (!origin) return cb(null, true);
+      const normalizedOrigin = origin.replace(/\/+$/, "");
       const host = req.get("host");
-      if (host && origin.includes(host)) {
+      if (host && (normalizedOrigin === `https://${host}` || !isProduction && normalizedOrigin === `http://${host}`)) {
         return cb(null, true);
       }
-      if (allowedOrigins.some((o) => origin.startsWith(o)) || !isProduction) {
+      if (allowedOrigins.has(normalizedOrigin)) {
         return cb(null, true);
       }
       logger.warn(`CORS: origin ${origin} not allowed`);
@@ -10390,18 +10907,14 @@ app.get("/health", (_req, res) => {
 app.use("/", sitemap_routes_default);
 (async () => {
   const httpServer = createServer(app);
-  console.log("=== ABOUT TO TEST DATABASE CONNECTION ===");
   logger.info("Testing database connection...");
   try {
     const isConnected = await testDatabaseConnection();
-    console.log("=== DATABASE CONNECTION TEST RETURNED: " + isConnected + " ===");
+    logger.info(`Database connection status: ${isConnected ? "connected" : "unavailable"}`);
   } catch (err) {
-    console.log("=== DATABASE CONNECTION TEST THREW ERROR ===");
-    console.error(err);
+    logger.error("Database connection test failed", err);
   }
-  console.log("=== SETUP AUTH ===");
   await Promise.resolve().then(() => (init_auth(), auth_exports)).then(({ setupAuth: setupAuth2 }) => setupAuth2(app));
-  console.log("=== REGISTER ROUTES ===");
   const server = await registerRoutes(app, httpServer);
   app.use("/api", (req, res, next) => {
     if (req.path.includes("/user-books/proxy")) return next();

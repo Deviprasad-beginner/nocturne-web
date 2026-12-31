@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Moon, MessageCircle, Send, Users, Clock, Shuffle, ArrowRight } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useWebSocket } from "@/hooks/use-websocket";
+import { useToast } from "@/hooks/use-toast";
 import { SEO } from "@/components/SEO";
 import type { MoonMessenger, InsertMoonMessenger } from "@shared/schema";
 
@@ -18,6 +19,7 @@ export default function MoonMessengerPage() {
   const [isSearching, setIsSearching] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data: messages = [] } = useQuery<MoonMessenger[]>({
     queryKey: ["/api/v1/messenger", currentSessionId],
@@ -61,12 +63,19 @@ export default function MoonMessengerPage() {
 
   const handleStartChat = () => {
     if (!username.trim()) {
-      alert("Please enter a username first");
+      toast({
+        title: "Username required",
+        description: "Pick an anonymous handle before starting a chat.",
+        variant: "destructive",
+      });
       return;
     }
 
     if (!wsConnected) {
-      alert("Connection not established. Please try again in a moment.");
+      toast({
+        title: "Real-time rooms warming up",
+        description: "The live connection isn't ready yet. Please try again in a moment.",
+      });
       return;
     }
 

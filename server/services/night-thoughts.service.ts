@@ -7,7 +7,7 @@ import {
     type NightThoughtReply,
     type InsertNightThoughtReply,
 } from '@shared/schema';
-import { eq, desc, and, or, sql } from 'drizzle-orm';
+import { eq, desc, and, or, isNull, sql } from 'drizzle-orm';
 import { aiAnalyzer, embeddingProvider } from './ai';
 import { resonanceEngine } from './resonance-engine';
 import { roomFormationPolicy } from './room-formation';
@@ -145,7 +145,7 @@ export class NightThoughtsService {
         if (!filters?.includeExpired) {
             conditions.push(
                 or(
-                    eq(nightThoughts.expiresAt, null as any),
+                    isNull(nightThoughts.expiresAt),
                     sql`${nightThoughts.expiresAt} > NOW()`
                 )
             );

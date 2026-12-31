@@ -1,12 +1,12 @@
-import { Switch, Route } from "wouter";
-import { Suspense, lazy } from "react";
+import { Switch, Route, useLocation } from "wouter";
+import { Suspense, lazy, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { MusicProvider } from "@/context/MusicContext";
 import { AudioRoomProvider } from "@/context/AudioRoomContext";
 import { MusicPlayer } from "@/components/music/MusicPlayer";
 import { Background } from "@/components/layout/Background";
 import { SectionLoader } from "@/components/ui/loaders";
-import { SettingsProvider } from "@/context/SettingsContext";
+import { SettingsProvider, useSettings } from "@/context/SettingsContext";
 import { Header } from "@/components/layout/Header";
 
 // Lazy Load Pages
@@ -41,6 +41,7 @@ const NightcapStudio = lazy(() => import("@/pages/nightcap-studio"));
 const ResonanceDeck = lazy(() => import("@/pages/resonance-filter"));
 const ResonanceChatRoom = lazy(() => import("@/pages/resonance-chat"));
 const Feed = lazy(() => import("@/pages/feed"));
+const Explore = lazy(() => import("@/pages/explore"));
 const Sanctuary = lazy(() => import("@/pages/sanctuary"));
 const Resonance = lazy(() => import("@/pages/resonance"));
 const Practice = lazy(() => import("@/pages/practice"));
@@ -54,6 +55,22 @@ const ContactPage = lazy(() => import("@/pages/static-pages").then(m => ({ defau
 
 function Router() {
   const { user, isAuthenticated } = useAuth();
+  const { defaultEntryRoute } = useSettings();
+  const [location, setLocation] = useLocation();
+
+  // Gently redirect to the user's chosen start screen once per browser session
+  // only when opening the root URL directly (so clicking "Home" later always works).
+  useEffect(() => {
+    try {
+      const hasRedirected = sessionStorage.getItem("nc_entry_redirected");
+      if (!hasRedirected) {
+        sessionStorage.setItem("nc_entry_redirected", "1");
+        if (location === "/" && defaultEntryRoute && defaultEntryRoute !== "/") {
+          setLocation(defaultEntryRoute);
+        }
+      }
+    } catch { }
+  }, [defaultEntryRoute, location, setLocation]);
 
   // Show First Night onboarding for authenticated users who haven't seen it
   if (isAuthenticated && user && !user.hasSeenOnboarding) {
@@ -96,7 +113,7 @@ function Router() {
         <Route path="/whispers" component={Feed} />
         <Route path="/diaries" component={NightThoughts} />
         <Route path="/night-thoughts" component={NightThoughts} />
-        <Route path="/explore" component={Feed} />
+        <Route path="/explore" component={Explore} />
         <Route path="/featured" component={MusicMood} />
         <Route path="/read-card" component={ReadCard} />
         <Route path="/read-alone" component={ReadAlone} />
