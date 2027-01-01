@@ -380,10 +380,10 @@ export default function MusicMood() {
     return (
         <div className="min-h-screen text-white relative pb-32 pb-safe font-sans selection:/20 bg-transparent">
             <SEO
-                title="Soothing Night Sounds & Ambient Music | Nocturne"
-                description="Drift into deep sleep and evening focus with Nocturne's curated ambient soundscapes, nature sounds, and lofi beats for night owls."
+                title="Ambient Sleep Music, Rain Sounds & Late-Night Lofi | Nocturne"
+                description="Stream calming ambient sleep music, lofi beats, gentle rain sounds, and deep focus soundscapes designed to help you relax and fall asleep."
                 path="/music-mood"
-                keywords="ambient music, sleep sounds, lofi night beats, soothing night music, soundscapes, nocturne"
+                keywords="ambient sleep music, rain sounds for sleep, relaxing music at night, lofi beats sleep, calm focus music, soothing night, nocturne"
             />
 
             {/* ── Hero Header ───────────────────────────────── */}

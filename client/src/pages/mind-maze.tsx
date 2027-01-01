@@ -438,10 +438,10 @@ export default function MindMazePage() {
   return (
     <>
       <SEO
-        title="Mind Maze — Late-Night Philosophical Paradoxes | Nocturne"
-        description="Explore deep philosophical questions, late-night paradoxes, and brain teasers. Ponder existence, emotion, time, and consciousness with fellow night thinkers."
+        title="Deep Questions to Think About at Night – Philosophy & Riddles | Nocturne"
+        description="Can't sleep? Explore deep philosophical questions, late-night riddles, and mind-bending prompts with curious people awake after dark."
         path="/mind-maze"
-        keywords="mind maze, late night philosophy, paradoxes, midnight questions, deep thoughts, nocturne"
+        keywords="deep questions at night, late night philosophy, thought provoking questions, riddles and puzzles, overthinking at night, mind maze, nocturne"
       />
       <AnimatePresence>
         {activeMaze && (

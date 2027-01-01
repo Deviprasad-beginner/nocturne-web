@@ -10271,9 +10271,9 @@ var SERVICES_CATALOG = [
     status: "live",
     featuredOnHome: true,
     seo: {
-      title: "Night Thoughts & Midnight Diaries | Nocturne",
-      description: "Explore raw midnight thoughts and shared night diaries from night owls around the world on Nocturne.",
-      keywords: "night thoughts, midnight diaries, insomniac thoughts, late night journaling, nocturne",
+      title: "3 AM Thoughts & Anonymous Late-Night Diaries | Nocturne",
+      description: "Read and write unfiltered 3 AM thoughts, late-night confessions, and anonymous midnight diaries from people awake when the world is asleep.",
+      keywords: "3am thoughts, late night thoughts, cant sleep thoughts, midnight diaries, anonymous confessions, nocturne",
       changefreq: "daily",
       priority: 0.8
     }
@@ -10284,6 +10284,7 @@ var SERVICES_CATALOG = [
     slug: "/resonance",
     pillar: "connect",
     title: "Resonance",
+    appName: "Resonance",
     tagline: "1:1 live mood match",
     description: "Match privately with someone feeling the same late-night mood for an honest 1:1 chat.",
     emoji: "\u{1F4E1}",
@@ -10294,11 +10295,12 @@ var SERVICES_CATALOG = [
     featuredInShortcuts: true,
     shortcutName: "Resonance",
     seo: {
-      title: "Resonance \u2014 1:1 Mood-Matched Late-Night Chat | Nocturne",
-      description: "Connect one-on-one with someone sharing your exact late-night mood in a calm, anonymous conversation chamber on Nocturne.",
-      keywords: "1:1 anonymous chat, mood matching chat, late night chat, resonance, talk to a stranger at night, nocturne",
+      title: "Talk to Someone Anonymously at Night \u2013 1:1 Mood Chat | Nocturne",
+      description: "Feeling lonely or awake late? Match one-on-one with someone sharing your exact mood for a calm, anonymous late-night chat\u2014no sign-up clutter, no algorithms.",
+      keywords: "talk to someone at night, anonymous 1 on 1 chat, talk to a stranger anonymously, lonely at night chat, late night chat, resonance, nocturne",
       changefreq: "daily",
-      priority: 0.9
+      priority: 0.9,
+      schemaType: "WebApplication"
     }
   },
   {
@@ -10336,9 +10338,9 @@ var SERVICES_CATALOG = [
     status: "live",
     featuredOnHome: true,
     seo: {
-      title: "Midnight Caf\xE9 \u2014 Ambient Virtual Hangout | Nocturne",
-      description: "Relax inside a quiet virtual midnight caf\xE9 with ambient sounds and slow late-night table conversations on Nocturne.",
-      keywords: "midnight cafe, virtual cafe hangout, ambient study room, late night cafe, nocturne",
+      title: "Virtual Late-Night Caf\xE9 \u2013 Chill Hangout & Ambient Chat | Nocturne",
+      description: "Sit in a cozy virtual late-night caf\xE9 with warm ambient soundscapes, quiet focus energy, and slow conversations with fellow night owls.",
+      keywords: "virtual cafe, late night hangout, study cafe ambience, cozy virtual cafe, chill online hangout, midnight cafe, nocturne",
       changefreq: "weekly",
       priority: 0.8
     }
@@ -10356,9 +10358,9 @@ var SERVICES_CATALOG = [
     status: "live",
     featuredOnHome: true,
     seo: {
-      title: "Starlit Speaker \u2014 Anonymous Voice Practice & Rooms | Nocturne",
-      description: "Speak your thoughts aloud with timed prompts, live waveform feedback, and anonymous voice sessions on Nocturne.",
-      keywords: "anonymous voice rooms, speaking practice, late night audio room, storytelling prompts, nocturne",
+      title: "Practice Speaking Aloud \u2013 Anonymous Voice Prompts | Nocturne",
+      description: "Build speaking confidence privately with timed impromptu prompts, storytelling challenges, and live waveform feedback in a calm late-night space.",
+      keywords: "practice speaking aloud, impromptu speaking prompts, anonymous voice room, storytelling practice, public speaking practice, starlit speaker, nocturne",
       changefreq: "weekly",
       priority: 0.8
     }
@@ -10375,9 +10377,9 @@ var SERVICES_CATALOG = [
     accentRgb: "129,140,248",
     status: "live",
     seo: {
-      title: "Moon Messenger \u2014 Anonymous Midnight Chat Pairing | Nocturne",
-      description: "Pair anonymously with a fellow night owl for a real-time late-night conversation through Moon Messenger on Nocturne.",
-      keywords: "moon messenger, anonymous pairing chat, random late night chat, midnight messenger, nocturne",
+      title: "Random Anonymous Chat at Night \u2013 Real-Time Pairing | Nocturne",
+      description: "Start a quiet, anonymous 1:1 text chat with another night owl awake right now. Simple real-time pairing with zero profiles or pressure.",
+      keywords: "random anonymous chat, chat with strangers at night, anonymous text chat, late night messaging, moon messenger, nocturne",
       changefreq: "weekly",
       priority: 0.7
     }
@@ -10417,9 +10419,9 @@ var SERVICES_CATALOG = [
     featuredInShortcuts: true,
     shortcutName: "Sanctuary",
     seo: {
-      title: "Sanctuary \u2014 Private Nighttime Vault & Journal | Nocturne",
-      description: "Keep your private diaries, reflections, and midnight thoughts safe in your personal Nocturne Sanctuary.",
-      keywords: "private journal app, nighttime sanctuary, personal vault, anonymous diary, nocturne",
+      title: "Private Online Journal & Night Diary Vault | Nocturne",
+      description: "Keep your private thoughts, personal reflections, and late-night diary entries safe in a calm, dark-mode personal vault designed for nighttime privacy.",
+      keywords: "private online journal, dark mode diary, private night journal, personal thought vault, safe place to write feelings, sanctuary, nocturne",
       changefreq: "daily",
       priority: 0.8
     }
@@ -10439,9 +10441,9 @@ var SERVICES_CATALOG = [
     featuredInShortcuts: true,
     shortcutName: "Practice",
     seo: {
-      title: "Book-to-Practice \u2014 Guided Reflection & Wellbeing Exercises | Nocturne",
-      description: "Apply lessons from great books with short guided exercises covering money clarity, mindfulness, and personal wellbeing.",
-      keywords: "book to practice, guided reflection exercises, wellbeing practice, money mindset exercises, nocturne",
+      title: "Guided Book Exercises \u2013 Money & Wellbeing Practice | Nocturne",
+      description: "Turn lessons from great books into short, practical daily exercises for mental wellbeing, emotional clarity, and better money habits.",
+      keywords: "book exercises, apply what you read, guided wellbeing exercises, money mindset reflection, self improvement practice, book to practice, nocturne",
       changefreq: "weekly",
       priority: 0.9
     }
@@ -10458,9 +10460,9 @@ var SERVICES_CATALOG = [
     accentRgb: "192,132,252",
     status: "live",
     seo: {
-      title: "Nightly Reflection \u2014 Guided End-of-Day Journal Prompts | Nocturne",
-      description: "Wind down with calm nightly reflection prompts designed to clear your head before sleep on Nocturne.",
-      keywords: "nightly reflection, evening journal prompts, end of day reflection, bedtime journaling, nocturne",
+      title: "Nightly Journal Prompts \u2013 End-of-Day Reflection Before Sleep | Nocturne",
+      description: "Clear a racing mind before bed with calm, guided evening reflection prompts built to help you unwind and sleep easier.",
+      keywords: "evening journal prompts, bedtime journaling, end of day reflection, clear mind before sleep, nightly reflection, nocturne",
       changefreq: "weekly",
       priority: 0.8
     }
@@ -10477,9 +10479,9 @@ var SERVICES_CATALOG = [
     accentRgb: "251,191,36",
     status: "live",
     seo: {
-      title: "Digital Journals \u2014 Distraction-Free Dark Mode Journaling | Nocturne",
-      description: "Write long-form reflections in a calm, dark-mode digital journal built specifically for night-time thinkers.",
-      keywords: "digital journal, dark mode journal, late night writing app, online diary, nocturne",
+      title: "Distraction-Free Dark Mode Journal for Late-Night Writing | Nocturne",
+      description: "Write long-form thoughts, feelings, and essays in a minimalist dark-mode online journal made for late-night clarity.",
+      keywords: "dark mode journal, online diary free, distraction free writing, late night journal, digital journals, nocturne",
       changefreq: "weekly",
       priority: 0.7
     }
@@ -10497,9 +10499,9 @@ var SERVICES_CATALOG = [
     status: "live",
     featuredOnHome: true,
     seo: {
-      title: "Mind Maze \u2014 Late-Night Philosophy & Puzzles | Nocturne",
-      description: "Explore deep philosophical prompts, brain teasers, and midnight debates with curious minds on Nocturne.",
-      keywords: "mind maze, late night philosophy, riddles, deep questions, puzzles, nocturne",
+      title: "Deep Questions to Think About at Night \u2013 Philosophy & Riddles | Nocturne",
+      description: "Can't sleep? Explore deep philosophical questions, late-night riddles, and mind-bending prompts with curious people awake after dark.",
+      keywords: "deep questions at night, late night philosophy, thought provoking questions, riddles and puzzles, overthinking at night, mind maze, nocturne",
       changefreq: "weekly",
       priority: 0.8
     }
@@ -10510,6 +10512,7 @@ var SERVICES_CATALOG = [
     slug: "/music-mood",
     pillar: "unwind",
     title: "Soothing Night",
+    appName: "Soothing Night",
     tagline: "Ambient music & sounds",
     description: "Curated lofi, sleep soundscapes, rain ambience, and focus audio for the night.",
     emoji: "\u{1F3B5}",
@@ -10520,11 +10523,12 @@ var SERVICES_CATALOG = [
     featuredInShortcuts: true,
     shortcutName: "Music",
     seo: {
-      title: "Soothing Night \u2014 Ambient Sleep & Focus Music | Nocturne",
-      description: "Listen to calming ambient soundscapes, lofi beats, nature rain, and sleep music curated for late-night focus and rest.",
-      keywords: "ambient sleep music, lofi night music, soothing sounds, rain sounds for sleep, late night playlists, nocturne",
+      title: "Ambient Sleep Music, Rain Sounds & Late-Night Lofi | Nocturne",
+      description: "Stream calming ambient sleep music, lofi beats, gentle rain sounds, and deep focus soundscapes designed to help you relax and fall asleep.",
+      keywords: "ambient sleep music, rain sounds for sleep, relaxing music at night, lofi beats sleep, calm focus music, soothing night, nocturne",
       changefreq: "weekly",
-      priority: 0.9
+      priority: 0.9,
+      schemaType: "WebApplication"
     }
   },
   {
@@ -10540,9 +10544,9 @@ var SERVICES_CATALOG = [
     status: "live",
     featuredOnHome: true,
     seo: {
-      title: "Nightcap Studio \u2014 Binaural Beats & Night Affirmations | Nocturne",
-      description: "Create soothing bedtime audio sessions combining binaural beats and personalized affirmations in Nightcap Studio.",
-      keywords: "binaural beats, night affirmations, sleep audio studio, bedtime meditation, nocturne",
+      title: "Binaural Beats for Sleep & Bedtime Affirmations | Nocturne",
+      description: "Mix calming binaural beats with gentle bedtime affirmations to quiet overthinking and drift into restful sleep.",
+      keywords: "binaural beats for sleep, bedtime affirmations, sleep audio mixer, calm anxiety before bed, nightcap studio, nocturne",
       changefreq: "weekly",
       priority: 0.8
     }
@@ -10559,9 +10563,9 @@ var SERVICES_CATALOG = [
     accentRgb: "52,211,153",
     status: "live",
     seo: {
-      title: "Mindful Spaces \u2014 Quiet Breathing & Calm Rooms | Nocturne",
-      description: "Reset your mind after dark with calm breathing spaces and grounding exercises on Nocturne.",
-      keywords: "mindful spaces, night anxiety relief, breathing exercise, calm room, nocturne",
+      title: "Night Anxiety Relief \u2013 Calm Breathing & Quiet Spaces | Nocturne",
+      description: "Slow down anxious late-night thoughts with simple guided breathing exercises and quiet, distraction-free calm rooms.",
+      keywords: "night anxiety relief, breathing exercise before sleep, calm down at night, cant sleep anxiety, mindful spaces, nocturne",
       changefreq: "weekly",
       priority: 0.7
     }
@@ -10580,9 +10584,9 @@ var SERVICES_CATALOG = [
     status: "live",
     featuredOnHome: true,
     seo: {
-      title: "Nocturne Library \u2014 70,000+ Free Books for Night Reading",
-      description: "Browse and read over 70,000 free classic books in a distraction-free dark-mode reader designed for late-night reading.",
-      keywords: "free ebooks, classic books online, dark mode reader, night reading library, nocturne library",
+      title: "70,000+ Free Classic Books \u2013 Dark Mode Online Library | Nocturne",
+      description: "Discover and read over 70,000 free classic ebooks online in a comfortable dark-mode reader designed for easy late-night reading.",
+      keywords: "free classic books online, free ebooks dark mode, read books at night, public domain library, nocturne library",
       changefreq: "weekly",
       priority: 0.8
     }
@@ -10600,9 +10604,9 @@ var SERVICES_CATALOG = [
     status: "live",
     featuredOnHome: true,
     seo: {
-      title: "Story Vault \u2014 Immersive Late-Night Reading Cards | Nocturne",
-      description: "Capture book pages and turn meaningful passages into serene, distraction-free reading cards on Nocturne.",
-      keywords: "story vault, book passage scanner, reading cards, immersive reading, nocturne",
+      title: "Save & Read Book Passages in Dark Mode \u2013 Story Vault | Nocturne",
+      description: "Paste text, upload PDFs, or save favorite book passages to read comfortably inside a calm, distraction-free night reader.",
+      keywords: "read pdf in dark mode, save book passages, late night reading app, distraction free reader, story vault, nocturne",
       changefreq: "weekly",
       priority: 0.7
     }
@@ -10619,9 +10623,9 @@ var SERVICES_CATALOG = [
     accentRgb: "251,191,36",
     status: "live",
     seo: {
-      title: "Read Alone \u2014 Minimalist Night Reading Nook | Nocturne",
-      description: "Enjoy uninterrupted, distraction-free reading after dark in Nocturne's Read Alone sanctuary.",
-      keywords: "read alone, quiet reading app, minimalist ebook reader, night reading, nocturne",
+      title: "Quiet Solo Reading Nook \u2013 Distraction-Free Reader | Nocturne",
+      description: "Unwind with uninterrupted, minimalist dark-mode reading designed specifically for quiet nights alone.",
+      keywords: "quiet reading app, minimalist ebook reader, read alone at night, bedtime reading, nocturne",
       changefreq: "weekly",
       priority: 0.7
     }
@@ -10638,9 +10642,9 @@ var SERVICES_CATALOG = [
     accentRgb: "245,158,11",
     status: "live",
     seo: {
-      title: "Read Tonight \u2014 Curated Late-Night Reading Picks | Nocturne",
-      description: "Discover calm, atmospheric stories and books curated for reading tonight on Nocturne.",
-      keywords: "read tonight, bedtime reading picks, late night books, nocturne",
+      title: "What to Read Before Bed \u2013 Late-Night Book Picks | Nocturne",
+      description: "Find calm, atmospheric books and short reads curated to help you unwind before sleep tonight.",
+      keywords: "what to read before bed, bedtime reading recommendations, calming books to read at night, read tonight, nocturne",
       changefreq: "weekly",
       priority: 0.7
     }

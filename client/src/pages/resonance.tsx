@@ -580,8 +580,10 @@ export default function ResonancePage() {
   return (
     <div className="min-h-screen bg-[#030712] text-zinc-100 relative overflow-x-hidden">
       <SEO
-        title="Resonance | 1:1 Guided Midnight Connection"
-        description="Find someone who resonates with you. Choose a feeling, discover a thought starter, and connect anonymously with an attuned soul."
+        title="Talk to Someone Anonymously at Night – 1:1 Mood Chat | Nocturne"
+        description="Feeling lonely or awake late? Match one-on-one with someone sharing your exact mood for a calm, anonymous late-night chat—no sign-up clutter, no algorithms."
+        path="/resonance"
+        keywords="talk to someone at night, anonymous 1 on 1 chat, talk to a stranger anonymously, lonely at night chat, late night chat, resonance, nocturne"
       />
 
       <StarField />

@@ -345,8 +345,10 @@ export default function NightcapStudio() {
   return (
     <div className="min-h-screen bg-[#05030f] text-white" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
       <SEO
-        title="Nightcap Studio · Nocturne"
-        description="Generate AI affirmation scripts, record your voice, and mix it with binaural beats for a personalised sleep manifestation session."
+        title="Binaural Beats for Sleep & Bedtime Affirmations | Nocturne"
+        description="Mix calming binaural beats with gentle bedtime affirmations to quiet overthinking and drift into restful sleep."
+        path="/nightcap-studio"
+        keywords="binaural beats for sleep, bedtime affirmations, sleep audio mixer, calm anxiety before bed, nightcap studio, nocturne"
       />
 
       {/* ── Background blobs ── */}
